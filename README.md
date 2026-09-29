@@ -1,6 +1,6 @@
 # TEAM 7 
 
-## App name
+## l'entrée
 
 ## Team members
 
