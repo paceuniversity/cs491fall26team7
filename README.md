@@ -1,4 +1,4 @@
-# TEAM TOADD team number
+# TEAM 7 team number
 
 ## App name
 
@@ -11,6 +11,8 @@ TOADD picture of the team
 
 ## Idea Proposal
 [Idea Proposal]()
+[Team 7 - Fall 2026 - Idea Proposal.docx (1).pdf](https://github.com/user-attachments/files/32813555/Team.7.-.Fall.2026.-.Idea.Proposal.docx.1.pdf)
+
 
 ## Calendar
 [Calendar](https://calendar.google.com/calendar/u/0?cid=aXZoMmU3NjhzMjRkdGlxZWYwcXZvbzhxcjBAZ3JvdXAuY2FsZW5kYXIuZ29vZ2xlLmNvbQ)
