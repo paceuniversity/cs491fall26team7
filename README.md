@@ -1,10 +1,10 @@
-# TEAM 7 team number
+# TEAM 7 
 
 ## App name
 
 ## Team members
 
-TOADD names of the team members
+Sophia, Lavisha, Karlensky, Jarin
 TOADD picture of the team
 
 ## App description
