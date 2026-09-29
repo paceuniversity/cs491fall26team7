@@ -11,7 +11,8 @@ TOADD picture of the team
 
 ## Idea Proposal
 [Idea Proposal]()
-[Team 7 - Fall 2026 - Idea Proposal.docx (1).pdf](https://github.com/user-attachments/files/32813555/Team.7.-.Fall.2026.-.Idea.Proposal.docx.1.pdf)
+[Team 7 - Fall 2026 - Idea Proposal.docx (2).pdf](https://github.com/user-attachments/files/32815174/Team.7.-.Fall.2026.-.Idea.Proposal.docx.2.pdf)
+
 
 
 ## Calendar
