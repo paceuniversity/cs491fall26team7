@@ -1,6 +1,6 @@
 # TEAM 7 
 
-## l'entrée
+## L'entrée
 
 ## Team members
 
