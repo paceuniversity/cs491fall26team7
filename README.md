@@ -23,7 +23,7 @@ TOADD picture of the team
 [Requirements Discovery]([Team 7 - Fall 2026 - Requirements Discovery 2025.pdf](https://github.com/user-attachments/files/33169368/Team.7.-.Fall.2026.-.Requirements.Discovery.2025.pdf)
 ) 
 [Product Backlog Validation]()
-[Product Backlog]([Prod_Backlog_Team7.xlsx](https://github.com/user-attachments/files/33176303/Prod_Backlog_Team7.xlsx)
+[Product Backlog](https://docs.google.com/spreadsheets/d/1QPovsCl21JCPHIKuZv_HY-5-a8emmrtS_d8uP349gWg/edit?usp=sharing)
 )
 
 ## Architecture & Design
