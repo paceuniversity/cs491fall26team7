@@ -1,3 +1,4 @@
+[Requirements validation session.pdf](https://github.com/user-attachments/files/33390983/Requirements.validation.session.pdf)
 # TEAM 7 
 
 ## L'entrée
@@ -22,7 +23,8 @@ TOADD picture of the team
 ## Product Backlog
 [Requirements Discovery]([Team 7 - Fall 2026 - Requirements Discovery 2025.pdf](https://github.com/user-attachments/files/33169368/Team.7.-.Fall.2026.-.Requirements.Discovery.2025.pdf)
 ) 
-[Product Backlog Validation]()
+[Product Backlog Validation]( [Requirements validation session.pdf](https://github.com/user-attachments/files/33391005/Requirements.validation.session.pdf)
+)
 [Product Backlog](https://docs.google.com/spreadsheets/d/1QPovsCl21JCPHIKuZv_HY-5-a8emmrtS_d8uP349gWg/edit?usp=sharing)
 )
 
