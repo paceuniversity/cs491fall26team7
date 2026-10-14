@@ -16,8 +16,6 @@ Sophia, Lavisha, Karlensky, Jarin
 ## Idea Proposal
 [Idea Proposal]()
 [Team 7 - Fall 2026 - Idea Proposal.docx (3).pdf](https://github.com/user-attachments/files/32876532/Team.7.-.Fall.2026.-.Idea.Proposal.docx.3.pdf)
-[Product Backlog Validation From A Peer Team](https://github.com/user-attachments/files/33456663/Requirements.validation.session.docx.pdf)
-
 
 
 
@@ -31,6 +29,7 @@ Sophia, Lavisha, Karlensky, Jarin
 )
 [Product Backlog](https://docs.google.com/spreadsheets/d/1QPovsCl21JCPHIKuZv_HY-5-a8emmrtS_d8uP349gWg/edit?usp=sharing)
 )
+[Product Backlog Validation From A Peer Team](https://github.com/user-attachments/files/33456663/Requirements.validation.session.docx.pdf)
 
 ## Architecture & Design
 [Architecture & Design]()
