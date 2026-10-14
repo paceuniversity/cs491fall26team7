@@ -1,7 +1,4 @@
-[Requirements validation session.docx.pdf](https://github.com/user-attachments/files/33456642/Requirements.validation.session.docx.pdf)
 
-
-[Requirements validation session.pdf](https://github.com/user-attachments/files/33390983/Requirements.validation.session.pdf)
 # TEAM 7 
 
 ## L'entrée
