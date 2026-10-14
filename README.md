@@ -26,8 +26,7 @@ Sophia, Lavisha, Karlensky, Jarin
 [Requirements Discovery](https://github.com/user-attachments/files/33169368/Team.7.-.Fall.2026.-.Requirements.Discovery.2025.pdf
 ) 
 
-[Product Backlog Validation For A Peer Team]( (https://github.com/user-attachments/files/33391005/Requirements.validation.session.pdf)
-)
+[Product Backlog Validation For A Peer Team](https://github.com/user-attachments/files/33456991/Untitled.document.21.pdf)
 
 [Prod_Backlog](https://github.com/user-attachments/files/33456875/Prod_Backlog_Team7.-.backlog.pdf)
 
