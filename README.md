@@ -23,7 +23,7 @@ Sophia, Lavisha, Karlensky, Jarin
 [Calendar](https://calendar.google.com/calendar/u/0?cid=aXZoMmU3NjhzMjRkdGlxZWYwcXZvbzhxcjBAZ3JvdXAuY2FsZW5kYXIuZ29vZ2xlLmNvbQ)
 
 ## Product Backlog
-[Requirements Discovery]([Team 7 - Fall 2026 - Requirements Discovery 2025.pdf](https://github.com/user-attachments/files/33169368/Team.7.-.Fall.2026.-.Requirements.Discovery.2025.pdf)
+[Requirements Discovery](https://github.com/user-attachments/files/33169368/Team.7.-.Fall.2026.-.Requirements.Discovery.2025.pdf)
 ) 
 [Product Backlog Validation]( [Requirements validation session.pdf](https://github.com/user-attachments/files/33391005/Requirements.validation.session.pdf)
 )
