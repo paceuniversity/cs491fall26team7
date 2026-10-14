@@ -1,3 +1,5 @@
+<img width="4032" height="3024" alt="IMG_2952" src="https://github.com/user-attachments/assets/0f89c735-9175-4f6c-aab4-d4a82876319f" />
+
 [Requirements validation session.pdf](https://github.com/user-attachments/files/33390983/Requirements.validation.session.pdf)
 # TEAM 7 
 
