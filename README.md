@@ -25,10 +25,13 @@ Sophia, Lavisha, Karlensky, Jarin
 ## Product Backlog
 [Requirements Discovery](https://github.com/user-attachments/files/33169368/Team.7.-.Fall.2026.-.Requirements.Discovery.2025.pdf)
 ) 
+
 [Product Backlog Validation For A Peer Team]( (https://github.com/user-attachments/files/33391005/Requirements.validation.session.pdf)
 )
-[Product Backlog](https://docs.google.com/spreadsheets/d/1QPovsCl21JCPHIKuZv_HY-5-a8emmrtS_d8uP349gWg/edit?usp=sharing)
-)
+
+[Prod_Backlog](https://github.com/user-attachments/files/33456875/Prod_Backlog_Team7.-.backlog.pdf)
+
+
 [Product Backlog Validation From A Peer Team](https://github.com/user-attachments/files/33456663/Requirements.validation.session.docx.pdf)
 
 ## Architecture & Design
