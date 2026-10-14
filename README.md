@@ -14,8 +14,7 @@ Sophia, Lavisha, Karlensky, Jarin
 ## App description
 
 ## Idea Proposal
-[Idea Proposal]()
-[Team 7 - Fall 2026 - Idea Proposal.docx (3).pdf](https://github.com/user-attachments/files/32876532/Team.7.-.Fall.2026.-.Idea.Proposal.docx.3.pdf)
+[Idea Proposal](https://github.com/user-attachments/files/32876532/Team.7.-.Fall.2026.-.Idea.Proposal.docx.3.pdf)
 
 
 
