@@ -1,3 +1,4 @@
+[Requirements validation session.docx.pdf](https://github.com/user-attachments/files/33456642/Requirements.validation.session.docx.pdf)
 
 
 [Requirements validation session.pdf](https://github.com/user-attachments/files/33390983/Requirements.validation.session.pdf)
@@ -15,6 +16,7 @@ Sophia, Lavisha, Karlensky, Jarin
 ## Idea Proposal
 [Idea Proposal]()
 [Team 7 - Fall 2026 - Idea Proposal.docx (3).pdf](https://github.com/user-attachments/files/32876532/Team.7.-.Fall.2026.-.Idea.Proposal.docx.3.pdf)
+[Product Backlog Validation From A Peer Team](https://github.com/user-attachments/files/33456663/Requirements.validation.session.docx.pdf)
 
 
 
