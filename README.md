@@ -29,6 +29,8 @@ Jarin, Lavisha, Sophia, Karlensky
 
 [Product Backlog Validation From A Peer Team](https://docs.google.com/document/d/18Nr3FZNclgZZUt89IOYIEZilmoRIJL9L/edit?usp=sharing&ouid=110412282893426883739&rtpof=true&sd=true)
 
+[Kiro Product Backlog](https://docs.google.com/document/d/1CdiqzJwAJOGCGj3ttVDeRIIV3DsVBaqhAt0Xo0Cs-q0/edit?usp=sharing)
+
 ## Architecture & Design
 [Architecture & Design]()
 
