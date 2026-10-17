@@ -11,7 +11,7 @@ Jarin, Lavisha, Sophia, Karlensky
 ## App description
 
 ## Idea Proposal
-[Idea Proposal](https://github.com/user-attachments/files/32876532/Team.7.-.Fall.2026.-.Idea.Proposal.docx.3.pdf)
+[Idea Proposal](https://docs.google.com/document/d/1oKVmn7SFqFEw2u8LCEoGLwmfLip7YLTI/edit?usp=sharing&ouid=110412282893426883739&rtpof=true&sd=true)
 
 
 
@@ -22,7 +22,6 @@ Jarin, Lavisha, Sophia, Karlensky
 [Requirements Discovery](https://github.com/user-attachments/files/33169368/Team.7.-.Fall.2026.-.Requirements.Discovery.2025.pdf
 ) 
 
-[Product Backlog Validation For A Peer Team](https://github.com/user-attachments/files/33456991/Untitled.document.21.pdf)
 
 [Prod_Backlog](https://github.com/user-attachments/files/33456875/Prod_Backlog_Team7.-.backlog.pdf)
 
