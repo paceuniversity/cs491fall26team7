@@ -26,7 +26,7 @@ Jarin, Lavisha, Sophia, Karlensky
 [Prod_Backlog](https://github.com/user-attachments/files/33456875/Prod_Backlog_Team7.-.backlog.pdf)
 
 
-[Product Backlog Validation From A Peer Team](https://github.com/user-attachments/files/33456663/Requirements.validation.session.docx.pdf)
+[Product Backlog Validation From A Peer Team](https://docs.google.com/document/d/18Nr3FZNclgZZUt89IOYIEZilmoRIJL9L/edit?usp=sharing&ouid=110412282893426883739&rtpof=true&sd=true)
 
 ## Architecture & Design
 [Architecture & Design]()
