@@ -6,7 +6,7 @@
 ## Team members
 
 Jarin, Lavisha, Sophia, Karlensky
-<img width="2016" height="1512" alt="IMG_2952" src="https://github.com/user-attachments/assets/0f89c735-9175-4f6c-aab4-d4a82876319f" />
+<img width="1008" height="756" alt="IMG_2952" src="https://github.com/user-attachments/assets/0f89c735-9175-4f6c-aab4-d4a82876319f" />
 
 ## App description
 
