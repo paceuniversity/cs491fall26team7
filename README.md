@@ -24,7 +24,7 @@ Jarin, Lavisha, Sophia, Karlensky
 [Requirements Discovery](https://docs.google.com/document/d/1Yav7Pk-AwAuLivdAihnV07vXPiEb4mS-kuhn4pgW0rk/edit?usp=sharing) 
 
 
-[Prod Backlog](https://github.com/user-attachments/files/33456875/Prod_Backlog_Team7.-.backlog.pdf)
+[Prod Backlog](https://docs.google.com/spreadsheets/d/1QPovsCl21JCPHIKuZv_HY-5-a8emmrtS_d8uP349gWg/edit?usp=sharing)
 
 
 [Product Backlog Validation From A Peer Team](https://docs.google.com/document/d/18Nr3FZNclgZZUt89IOYIEZilmoRIJL9L/edit?usp=sharing&ouid=110412282893426883739&rtpof=true&sd=true)
