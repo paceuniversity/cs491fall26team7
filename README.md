@@ -8,7 +8,7 @@
 Jarin, Lavisha, Sophia, Karlensky
 
 
-<img width="500" height="350" alt="IMG_2952" src="https://github.com/user-attachments/assets/0f89c735-9175-4f6c-aab4-d4a82876319f" />
+<img width="400" height="250" alt="IMG_2952" src="https://github.com/user-attachments/assets/0f89c735-9175-4f6c-aab4-d4a82876319f" />
 
 ## App description
 
