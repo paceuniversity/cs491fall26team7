@@ -1,5 +1,25 @@
 import { useState } from "react";
 
+function validate(form) {
+  const errors = {};
+  if (!form.businessName.trim()) {
+    errors.businessName = "Please enter your business name.";
+  }
+  if (!form.address.trim()) {
+    errors.address = "Please enter your business address.";
+  }
+  if (form.phone.replace(/\D/g, "").length < 10) {
+    errors.phone = "Please enter a valid phone number (at least 10 digits).";
+  }
+  if (!/^\S+@\S+\.\S+$/.test(form.email)) {
+    errors.email = "Please enter a valid email address.";
+  }
+  if (form.password.length < 8) {
+    errors.password = "Password must be at least 8 characters.";
+  }
+  return errors;
+}
+
 export default function BusinessRegister() {
   const [form, setForm] = useState({
     businessName: "",
@@ -9,6 +29,7 @@ export default function BusinessRegister() {
     email: "",
     password: "",
   });
+  const [errors, setErrors] = useState({});
 
   function handleChange(e) {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -16,7 +37,20 @@ export default function BusinessRegister() {
 
   function handleSubmit(e) {
     e.preventDefault();
-    console.log("Business form submitted:", form);
+    const newErrors = validate(form);
+    setErrors(newErrors);
+    if (Object.keys(newErrors).length === 0) {
+      console.log("Business form is valid:", form);
+    }
+  }
+
+  function errorFor(field) {
+    if (!errors[field]) return null;
+    return (
+      <p id={`${field}-error`} className="error" role="alert">
+        {errors[field]}
+      </p>
+    );
   }
 
   return (
@@ -24,9 +58,17 @@ export default function BusinessRegister() {
       <h1>Create a Business Account</h1>
       <p>Register your restaurant or grocery store to donate surplus food.</p>
 
-      <form onSubmit={handleSubmit}>
+      <form onSubmit={handleSubmit} noValidate>
         <label htmlFor="businessName">Business name</label>
-        <input id="businessName" name="businessName" value={form.businessName} onChange={handleChange} />
+        <input
+          id="businessName"
+          name="businessName"
+          value={form.businessName}
+          onChange={handleChange}
+          aria-invalid={!!errors.businessName}
+          aria-describedby="businessName-error"
+        />
+        {errorFor("businessName")}
 
         <label htmlFor="businessType">Business type</label>
         <select id="businessType" name="businessType" value={form.businessType} onChange={handleChange}>
@@ -35,16 +77,51 @@ export default function BusinessRegister() {
         </select>
 
         <label htmlFor="address">Address</label>
-        <input id="address" name="address" value={form.address} onChange={handleChange} />
+        <input
+          id="address"
+          name="address"
+          value={form.address}
+          onChange={handleChange}
+          aria-invalid={!!errors.address}
+          aria-describedby="address-error"
+        />
+        {errorFor("address")}
 
         <label htmlFor="phone">Phone</label>
-        <input id="phone" name="phone" type="tel" value={form.phone} onChange={handleChange} />
+        <input
+          id="phone"
+          name="phone"
+          type="tel"
+          value={form.phone}
+          onChange={handleChange}
+          aria-invalid={!!errors.phone}
+          aria-describedby="phone-error"
+        />
+        {errorFor("phone")}
 
         <label htmlFor="email">Email</label>
-        <input id="email" name="email" type="email" value={form.email} onChange={handleChange} />
+        <input
+          id="email"
+          name="email"
+          type="email"
+          value={form.email}
+          onChange={handleChange}
+          aria-invalid={!!errors.email}
+          aria-describedby="email-error"
+        />
+        {errorFor("email")}
 
         <label htmlFor="password">Password</label>
-        <input id="password" name="password" type="password" value={form.password} onChange={handleChange} />
+        <input
+          id="password"
+          name="password"
+          type="password"
+          value={form.password}
+          onChange={handleChange}
+          aria-invalid={!!errors.password}
+          aria-describedby="password-error"
+        />
+        {errorFor("password")}
 
         <button type="submit">Create account</button>
       </form>
