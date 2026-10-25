@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { saveAccount } from "../services/accountService";
 
 function validate(form) {
   const errors = {};
@@ -30,6 +31,7 @@ export default function BusinessRegister() {
     password: "",
   });
   const [errors, setErrors] = useState({});
+  const [createdAccount, setCreatedAccount] = useState(null);
 
   function handleChange(e) {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -39,8 +41,13 @@ export default function BusinessRegister() {
     e.preventDefault();
     const newErrors = validate(form);
     setErrors(newErrors);
-    if (Object.keys(newErrors).length === 0) {
-      console.log("Business form is valid:", form);
+    if (Object.keys(newErrors).length > 0) return;
+
+    try {
+      const account = saveAccount({ ...form, role: "business" });
+      setCreatedAccount(account);
+    } catch (err) {
+      setErrors({ email: err.message });
     }
   }
 
@@ -50,6 +57,18 @@ export default function BusinessRegister() {
       <p id={`${field}-error`} className="error" role="alert">
         {errors[field]}
       </p>
+    );
+  }
+
+  if (createdAccount) {
+    return (
+      <main>
+        <h1>Account created!</h1>
+        <p role="status">
+          Welcome, {createdAccount.businessName}. Your business account is ready.
+          You can now list surplus food for people in your community.
+        </p>
+      </main>
     );
   }
 
