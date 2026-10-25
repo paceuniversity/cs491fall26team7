@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { saveAccount } from "../services/accountService";
+import { registerAccount, friendlyAuthError } from "../services/accountService";
 
 function validate(form) {
   const errors = {};
@@ -31,23 +31,35 @@ export default function BusinessRegister() {
     password: "",
   });
   const [errors, setErrors] = useState({});
+  const [submitting, setSubmitting] = useState(false);
   const [createdAccount, setCreatedAccount] = useState(null);
 
   function handleChange(e) {
     setForm({ ...form, [e.target.name]: e.target.value });
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     const newErrors = validate(form);
     setErrors(newErrors);
     if (Object.keys(newErrors).length > 0) return;
 
+    setSubmitting(true);
     try {
-      const account = saveAccount({ ...form, role: "business" });
+      const account = await registerAccount({
+        email: form.email.trim(),
+        password: form.password,
+        role: "business",
+        businessName: form.businessName.trim(),
+        businessType: form.businessType,
+        address: form.address.trim(),
+        phone: form.phone.trim(),
+      });
       setCreatedAccount(account);
     } catch (err) {
-      setErrors({ email: err.message });
+      setErrors({ email: friendlyAuthError(err) });
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -79,14 +91,8 @@ export default function BusinessRegister() {
 
       <form onSubmit={handleSubmit} noValidate>
         <label htmlFor="businessName">Business name</label>
-        <input
-          id="businessName"
-          name="businessName"
-          value={form.businessName}
-          onChange={handleChange}
-          aria-invalid={!!errors.businessName}
-          aria-describedby="businessName-error"
-        />
+        <input id="businessName" name="businessName" value={form.businessName} onChange={handleChange}
+          aria-invalid={!!errors.businessName} aria-describedby="businessName-error" />
         {errorFor("businessName")}
 
         <label htmlFor="businessType">Business type</label>
@@ -96,53 +102,28 @@ export default function BusinessRegister() {
         </select>
 
         <label htmlFor="address">Address</label>
-        <input
-          id="address"
-          name="address"
-          value={form.address}
-          onChange={handleChange}
-          aria-invalid={!!errors.address}
-          aria-describedby="address-error"
-        />
+        <input id="address" name="address" value={form.address} onChange={handleChange}
+          aria-invalid={!!errors.address} aria-describedby="address-error" />
         {errorFor("address")}
 
         <label htmlFor="phone">Phone</label>
-        <input
-          id="phone"
-          name="phone"
-          type="tel"
-          value={form.phone}
-          onChange={handleChange}
-          aria-invalid={!!errors.phone}
-          aria-describedby="phone-error"
-        />
+        <input id="phone" name="phone" type="tel" value={form.phone} onChange={handleChange}
+          aria-invalid={!!errors.phone} aria-describedby="phone-error" />
         {errorFor("phone")}
 
         <label htmlFor="email">Email</label>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          value={form.email}
-          onChange={handleChange}
-          aria-invalid={!!errors.email}
-          aria-describedby="email-error"
-        />
+        <input id="email" name="email" type="email" value={form.email} onChange={handleChange}
+          aria-invalid={!!errors.email} aria-describedby="email-error" />
         {errorFor("email")}
 
         <label htmlFor="password">Password</label>
-        <input
-          id="password"
-          name="password"
-          type="password"
-          value={form.password}
-          onChange={handleChange}
-          aria-invalid={!!errors.password}
-          aria-describedby="password-error"
-        />
+        <input id="password" name="password" type="password" value={form.password} onChange={handleChange}
+          aria-invalid={!!errors.password} aria-describedby="password-error" />
         {errorFor("password")}
 
-        <button type="submit">Create account</button>
+        <button type="submit" disabled={submitting}>
+          {submitting ? "Creating account..." : "Create account"}
+        </button>
       </form>
     </main>
   );
