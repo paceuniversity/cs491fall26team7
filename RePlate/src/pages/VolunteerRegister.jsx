@@ -1,5 +1,25 @@
 import { useState } from "react";
 
+function validate(form) {
+  const errors = {};
+  if (!form.fullName.trim()) {
+    errors.fullName = "Please enter your full name.";
+  }
+  if (!/^\S+@\S+\.\S+$/.test(form.email)) {
+    errors.email = "Please enter a valid email address.";
+  }
+  if (form.phone.replace(/\D/g, "").length < 10) {
+    errors.phone = "Please enter a valid phone number (at least 10 digits).";
+  }
+  if (!form.area.trim()) {
+    errors.area = "Please enter the area where you can deliver.";
+  }
+  if (form.password.length < 8) {
+    errors.password = "Password must be at least 8 characters.";
+  }
+  return errors;
+}
+
 export default function VolunteerRegister() {
   const [form, setForm] = useState({
     fullName: "",
@@ -8,6 +28,7 @@ export default function VolunteerRegister() {
     area: "",
     password: "",
   });
+  const [errors, setErrors] = useState({});
 
   function handleChange(e) {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -15,7 +36,20 @@ export default function VolunteerRegister() {
 
   function handleSubmit(e) {
     e.preventDefault();
-    console.log("Volunteer form submitted:", form);
+    const newErrors = validate(form);
+    setErrors(newErrors);
+    if (Object.keys(newErrors).length === 0) {
+      console.log("Volunteer form is valid:", form);
+    }
+  }
+
+  function errorFor(field) {
+    if (!errors[field]) return null;
+    return (
+      <p id={`${field}-error`} className="error" role="alert">
+        {errors[field]}
+      </p>
+    );
   }
 
   return (
@@ -23,21 +57,31 @@ export default function VolunteerRegister() {
       <h1>Become a Volunteer</h1>
       <p>Sign up to help deliver food to people in your community.</p>
 
-      <form onSubmit={handleSubmit}>
+      <form onSubmit={handleSubmit} noValidate>
         <label htmlFor="fullName">Full name</label>
-        <input id="fullName" name="fullName" value={form.fullName} onChange={handleChange} />
+        <input id="fullName" name="fullName" value={form.fullName} onChange={handleChange}
+          aria-invalid={!!errors.fullName} aria-describedby="fullName-error" />
+        {errorFor("fullName")}
 
         <label htmlFor="email">Email</label>
-        <input id="email" name="email" type="email" value={form.email} onChange={handleChange} />
+        <input id="email" name="email" type="email" value={form.email} onChange={handleChange}
+          aria-invalid={!!errors.email} aria-describedby="email-error" />
+        {errorFor("email")}
 
         <label htmlFor="phone">Phone</label>
-        <input id="phone" name="phone" type="tel" value={form.phone} onChange={handleChange} />
+        <input id="phone" name="phone" type="tel" value={form.phone} onChange={handleChange}
+          aria-invalid={!!errors.phone} aria-describedby="phone-error" />
+        {errorFor("phone")}
 
         <label htmlFor="area">Area you can deliver in (neighborhood or ZIP code)</label>
-        <input id="area" name="area" value={form.area} onChange={handleChange} />
+        <input id="area" name="area" value={form.area} onChange={handleChange}
+          aria-invalid={!!errors.area} aria-describedby="area-error" />
+        {errorFor("area")}
 
         <label htmlFor="password">Password</label>
-        <input id="password" name="password" type="password" value={form.password} onChange={handleChange} />
+        <input id="password" name="password" type="password" value={form.password} onChange={handleChange}
+          aria-invalid={!!errors.password} aria-describedby="password-error" />
+        {errorFor("password")}
 
         <button type="submit">Sign up</button>
       </form>
