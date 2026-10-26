@@ -39,7 +39,7 @@ Jarin, Lavisha, Sophia, Karlensky
 ### Sprint 1
 
 * [Sprint planning]()
-* [Scrums]()
+* [Scrums](https://docs.google.com/document/d/1uVB_nXCb2XJwQnsBc3u5F8mtlQbFpBeM9Htepb2yUkU/edit?usp=sharing)
 * [Sprint demo video]()
 * [Sprint retrospective]()
 
