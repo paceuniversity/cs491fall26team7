@@ -3,7 +3,7 @@
 import { useState} from "react";
 
 function validate(form) {
-  const errors = {};
+const errors = {};
 
 // Food name must not be empty.
     if (!form.foodName.trim()) { 
