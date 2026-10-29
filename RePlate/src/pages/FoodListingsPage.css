@@ -1,0 +1,58 @@
+.FoodListingForm form {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  width: 100%;
+  max-width: 400px;
+  margin: 30px auto;
+}
+
+.FoodListingForm form > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.FoodListingForm input,
+.FoodListingForm textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+  font-size: 16px;
+  font-family: inherit;
+  color: #333333;
+  background-color: white;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+}
+
+.FoodListingForm textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+
+.FoodListingForm label {
+  font-size: 14px;
+  font-weight: 600;
+  color: #333333;
+}
+
+.FoodListingForm form button {
+  background-color: #4a7c59;
+  color: white;
+  padding: 12px;
+  border: none;
+  border-radius: 8px;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.FoodListingForm form button:hover {
+  background-color: #365c42;
+}
+
+.FoodListingForm .error {
+  color: #c0392b;
+  font-size: 13px;
+  margin: 0;
+}
