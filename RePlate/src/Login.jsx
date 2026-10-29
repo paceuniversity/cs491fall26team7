@@ -44,6 +44,7 @@ function Login() {
 
       <form onSubmit={handleLogin}>
         <input
+          className="email-input"
           type="email"
           placeholder="Email"
           value={email}
@@ -52,6 +53,7 @@ function Login() {
         />
 
         <input
+          className="password-input"
           type="password"
           placeholder="Password"
           value={password}
@@ -59,7 +61,9 @@ function Login() {
           required
         />
 
-        <button type="submit">Login</button>
+        <button className="submit-button" type="submit">
+          Login
+        </button>
       </form>
 
       {error && <p role="alert">{error}</p>}
