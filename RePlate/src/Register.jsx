@@ -2,6 +2,7 @@ import { useState } from "react";
 import { createUserWithEmailAndPassword } from "firebase/auth";
 import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "./firebase";
+import "./Register.css";
 
 function Register() {
   const [name, setName] = useState("");
@@ -38,7 +39,7 @@ function Register() {
   };
 
   return (
-    <div>
+    <div className="login-container">
       <h2>Create Recipient Account</h2>
 
       <form onSubmit={handleRegister}>

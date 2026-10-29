@@ -1,37 +1,39 @@
 //User story 15: As a business, I want to publish available surplus food listinfs so that eligible recipients can request food before it goes to waste.
 //User story 16: As a business, I want to update or remove my food listings so that recipients only see food that is available.
-import { useState} from "react";
+import { useState } from "react";
+import "./FoodListingsPage.css";
 
 function validate(form) {
-const errors = {};
+  const errors = {};
 
-// Food name must not be empty.
-    if (!form.foodName.trim()) { 
-        errors.foodName = "Please enter the food name";
-    }
-// Quantity must be greater than zero.
-    if (!form.quantity || form.quantity <= 0) {
-        errors.quantity = "Please enter a quantity greater than zero";
-    }
-// Description must not be empty.
-    if (!form.description.trim()) {
-        errors.description = "Please enter a description";
-    }
-// Pickup start time must not be empty.
-    if (!form.pickupStartTime) {
-        errors.pickupStartTime = "Please enter a pickup start time";
-    }
-// Pickup end time must not be empty and must be after pickup start time.
-    if (!form.pickupEndTime) {
-        errors.pickupEndTime = "Please enter a pickup end time";
-    } else if (form.pickupStartTime && form.pickupEndTime <= form.pickupStartTime) {
-        errors.pickupEndTime = "Pickup end time must be after pickup start time";
-    }
-    
-    return errors;
+  // Food name must not be empty.
+  if (!form.foodName.trim()) {
+    errors.foodName = "Please enter the food name";
+  }
+  // Quantity must be greater than zero.
+  if (!form.quantity || form.quantity <= 0) {
+    errors.quantity = "Please enter a quantity greater than zero";
+  }
+  // Description must not be empty.
+  if (!form.description.trim()) {
+    errors.description = "Please enter a description";
+  }
+  // Pickup start time must not be empty.
+  if (!form.pickupStartTime) {
+    errors.pickupStartTime = "Please enter a pickup start time";
+  }
+  // Pickup end time must not be empty and must be after pickup start time.
+  if (!form.pickupEndTime) {
+    errors.pickupEndTime = "Please enter a pickup end time";
+  } else if (
+    form.pickupStartTime &&
+    form.pickupEndTime <= form.pickupStartTime
+  ) {
+    errors.pickupEndTime = "Pickup end time must be after pickup start time";
+  }
+
+  return errors;
 }
-
-
 
 //Adding a new food listing form with validation and displaying the current listings.
 export default function FoodListingsPage() {
@@ -42,7 +44,7 @@ export default function FoodListingsPage() {
     pickupStartTime: "",
     pickupEndTime: "",
   });
-    
+
   const [errors, setErrors] = useState({});
   const [listings, setListings] = useState([]);
   const [editIndex, setEditIndex] = useState(null);
@@ -50,21 +52,21 @@ export default function FoodListingsPage() {
   function handleChange(e) {
     setForm({ ...form, [e.target.name]: e.target.value });
   }
-// Allows the user to add a new food listing or update an existing one, with validation.
+  // Allows the user to add a new food listing or update an existing one, with validation.
   function handleSubmit(e) {
     e.preventDefault();
     const newErrors = validate(form);
     setErrors(newErrors);
 
     if (Object.keys(newErrors).length === 0) {
-        if (editIndex === null) {
-            setListings([...listings, form]);
-        } else {
-            const updatedListings = [...listings];
-            updatedListings[editIndex] = form;
-            setListings(updatedListings);
-            setEditIndex(null);
-        }
+      if (editIndex === null) {
+        setListings([...listings, form]);
+      } else {
+        const updatedListings = [...listings];
+        updatedListings[editIndex] = form;
+        setListings(updatedListings);
+        setEditIndex(null);
+      }
 
       setForm({
         foodName: "",
@@ -76,14 +78,14 @@ export default function FoodListingsPage() {
     }
   }
 
-// Allows the user to edit an existing food listing.
+  // Allows the user to edit an existing food listing.
   function handleEdit(listing, index) {
     setForm({
-        foodName: listing.foodName,
-        quantity: listing.quantity,
-        description: listing.description,
-        pickupStartTime: listing.pickupStartTime,
-        pickupEndTime: listing.pickupEndTime,
+      foodName: listing.foodName,
+      quantity: listing.quantity,
+      description: listing.description,
+      pickupStartTime: listing.pickupStartTime,
+      pickupEndTime: listing.pickupEndTime,
     });
 
     setEditIndex(index);
@@ -92,23 +94,23 @@ export default function FoodListingsPage() {
 
   // Allows the user to remove an existing food listing.
   function handleRemove(index) {
-    if(window.confirm("Are you sure you want to remove this listing?")) {
-        setListings(listings.filter((_, i) => i !== index));
+    if (window.confirm("Are you sure you want to remove this listing?")) {
+      setListings(listings.filter((_, i) => i !== index));
 
-        if (editIndex === index) {
-            setForm({
-                foodName: "",
-                quantity: "",
-                description: "",
-                pickupStartTime: "",
-                pickupEndTime: "",
-            });
-            setEditIndex(null);
-        }
+      if (editIndex === index) {
+        setForm({
+          foodName: "",
+          quantity: "",
+          description: "",
+          pickupStartTime: "",
+          pickupEndTime: "",
+        });
+        setEditIndex(null);
+      }
     }
-}
+  }
 
-// Displays error messages.
+  // Displays error messages.
   function errorFor(field) {
     if (!errors[field]) return null;
     return (
@@ -118,9 +120,9 @@ export default function FoodListingsPage() {
     );
   }
 
-// Return the form for adding food listings and display the current listings.
+  // Return the form for adding food listings and display the current listings.
   return (
-    <main>
+    <main className="FoodListingForm">
       <h1>Food Listings</h1>
       <form onSubmit={handleSubmit}>
         <div>
@@ -188,9 +190,8 @@ export default function FoodListingsPage() {
           {errorFor("pickupEndTime")}
         </div>
 
-        
         <button type="submit">
-            {editIndex === null ? "Add Listing" : "Save Changes"}
+          {editIndex === null ? "Add Listing" : "Save Changes"}
         </button>
       </form>
 
@@ -198,15 +199,19 @@ export default function FoodListingsPage() {
       <ul>
         {listings.map((listing, index) => (
           <li key={index}>
-            <strong>{listing.foodName}</strong> - {listing.quantity} - {listing.description} - Pickup from {listing.pickupStartTime} to {listing.pickupEndTime}
-            
-            <button type= "button" onClick={() => handleEdit(listing, index)}> Edit </button>
-            
-            <button type= "button" onClick={() => handleRemove(index)}>Remove </button>
+            <strong>{listing.foodName}</strong> - {listing.quantity} -{" "}
+            {listing.description} - Pickup from {listing.pickupStartTime} to{" "}
+            {listing.pickupEndTime}
+            <button type="button" onClick={() => handleEdit(listing, index)}>
+              {" "}
+              Edit{" "}
+            </button>
+            <button type="button" onClick={() => handleRemove(index)}>
+              Remove{" "}
+            </button>
           </li>
         ))}
       </ul>
     </main>
   );
-}   
-  
+}

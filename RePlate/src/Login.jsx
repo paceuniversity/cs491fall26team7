@@ -2,6 +2,7 @@ import { useState } from "react";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
 import { auth, db } from "./firebase";
+import "./Login.css";
 
 function Login() {
   const [email, setEmail] = useState("");
@@ -38,7 +39,7 @@ function Login() {
   };
 
   return (
-    <div>
+    <div className="login-container">
       <h2>Login</h2>
 
       <form onSubmit={handleLogin}>
