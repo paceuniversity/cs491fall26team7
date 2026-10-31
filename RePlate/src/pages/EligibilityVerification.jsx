@@ -1,0 +1,153 @@
+import { useState } from "react";
+import {
+  checkEligibility,
+  validateEligibilityInput,
+} from "../domain/eligibility";
+import { saveEligibilityResult } from "../services/eligibilityService";
+
+const EMPTY_FORM = {
+  verificationCode: "",
+  lastName: "",
+  dateOfBirth: "",
+};
+
+export default function EligibilityVerification({ userId, role }) {
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [errors, setErrors] = useState({});
+  const [result, setResult] = useState(null);
+  const [submitError, setSubmitError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  function handleChange(event) {
+    setForm({ ...form, [event.target.name]: event.target.value });
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setResult(null);
+    setSubmitError("");
+
+    const newErrors = validateEligibilityInput(form);
+    setErrors(newErrors);
+    if (Object.keys(newErrors).length > 0) return;
+
+    if (!userId || role !== "recipient") {
+      setSubmitError("Sign in with a recipient account to verify eligibility.");
+      return;
+    }
+
+    const eligibilityResult = checkEligibility(form);
+    setSubmitting(true);
+    try {
+      await saveEligibilityResult(userId, eligibilityResult);
+      setResult(eligibilityResult);
+    } catch {
+      setSubmitError(
+        "Your result could not be saved. Check your connection and try again.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function errorFor(field) {
+    if (!errors[field]) return null;
+    return (
+      <p id={`${field}-error`} className="field-error" role="alert">
+        {errors[field]}
+      </p>
+    );
+  }
+
+  return (
+    <section className="story-card" aria-labelledby="eligibility-title">
+      <h2 id="eligibility-title">Check eligibility</h2>
+      <p>
+        For this MVP, use a synthetic RePlate record to check low-income or
+        disability eligibility. Identity fields are checked in memory and are
+        not saved to your profile.
+      </p>
+
+      <details className="demo-records">
+        <summary>Show demo records</summary>
+        <ul>
+          <li>Verified: RPL-1001, Rivera, 1988-04-12</li>
+          <li>Not eligible: RPL-1015, Walker, 1980-06-23</li>
+        </ul>
+      </details>
+
+      <form onSubmit={handleSubmit} noValidate>
+        <div className="form-field">
+          <label htmlFor="verificationCode">Verification code</label>
+          <input
+            id="verificationCode"
+            name="verificationCode"
+            autoComplete="off"
+            value={form.verificationCode}
+            onChange={handleChange}
+            aria-invalid={Boolean(errors.verificationCode)}
+            aria-describedby={
+              errors.verificationCode ? "verificationCode-error" : undefined
+            }
+          />
+          {errorFor("verificationCode")}
+        </div>
+
+        <div className="form-field">
+          <label htmlFor="eligibilityLastName">Last name</label>
+          <input
+            id="eligibilityLastName"
+            name="lastName"
+            autoComplete="family-name"
+            value={form.lastName}
+            onChange={handleChange}
+            aria-invalid={Boolean(errors.lastName)}
+            aria-describedby={errors.lastName ? "lastName-error" : undefined}
+          />
+          {errorFor("lastName")}
+        </div>
+
+        <div className="form-field">
+          <label htmlFor="dateOfBirth">Date of birth</label>
+          <input
+            id="dateOfBirth"
+            name="dateOfBirth"
+            type="date"
+            autoComplete="bday"
+            value={form.dateOfBirth}
+            onChange={handleChange}
+            aria-invalid={Boolean(errors.dateOfBirth)}
+            aria-describedby={
+              errors.dateOfBirth ? "dateOfBirth-error" : undefined
+            }
+          />
+          {errorFor("dateOfBirth")}
+        </div>
+
+        <button type="submit" disabled={submitting}>
+          {submitting ? "Checking..." : "Check eligibility"}
+        </button>
+      </form>
+
+      {submitError && (
+        <p className="status-message status-error" role="alert">
+          {submitError}
+        </p>
+      )}
+      {result && (
+        <div
+          className={`status-message status-${result.status}`}
+          role="status"
+          aria-live="polite"
+        >
+          <strong>
+            {result.status === "verified" && "Verified"}
+            {result.status === "pending-review" && "Pending manual review"}
+            {result.status === "not-eligible" && "Not currently eligible"}
+          </strong>
+          <p>{result.message}</p>
+        </div>
+      )}
+    </section>
+  );
+}
