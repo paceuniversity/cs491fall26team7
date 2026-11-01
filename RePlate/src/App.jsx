@@ -1,15 +1,43 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { onAuthStateChanged } from "firebase/auth";
+import { doc, getDoc } from "firebase/firestore";
 import Register from "./register.jsx";
 import Login from "./Login";
 import FoodListingsPage from "./pages/FoodListingsPage";
 import BusinessRegister from "./pages/BusinessRegister";
 import VolunteerRegister from "./pages/VolunteerRegister";
+import EligibilityVerification from "./pages/EligibilityVerification";
+import { auth, db } from "./firebase";
 import HomePage from "./pages/HomePage";
 import "./App.css";
 
 function App() {
   // Which page is showing: "login", "register", "food", "business", or "volunteer"
   const [page, setPage] = useState("home");
+  const [profile, setProfile] = useState(null);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      if (!currentUser) {
+        setProfile(null);
+        return;
+      }
+      try {
+        const profileSnapshot = await getDoc(
+          doc(db, "users", currentUser.uid),
+        );
+        setProfile(
+          profileSnapshot.exists()
+            ? { uid: currentUser.uid, ...profileSnapshot.data() }
+            : null,
+        );
+      } catch {
+        setProfile(null);
+      }
+    });
+    return unsubscribe;
+  }, []);
+
   //back Button functionality
   return (
     <div>
@@ -23,6 +51,12 @@ function App() {
       {page === "food" && <FoodListingsPage />}
       {page === "business" && <BusinessRegister />}
       {page === "volunteer" && <VolunteerRegister />}
+      {page === "eligibility" && (
+        <EligibilityVerification
+          userId={profile?.uid}
+          role={profile?.role}
+        />
+      )}
 
 {/*Nav Bar */}
       <nav className= "bottom-nav">
@@ -34,6 +68,11 @@ function App() {
         <button onClick={() => setPage("food")}>
           <i className="bi bi-basket"></i>
           Food Listings
+        </button>
+
+        <button onClick={() => setPage("eligibility")}>
+          <i className="bi bi-person-check"></i>
+          Eligibility Verification
         </button>
       </nav>
     </div>
