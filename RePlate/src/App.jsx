@@ -7,6 +7,7 @@ import FoodListingsPage from "./pages/FoodListingsPage";
 import BusinessRegister from "./pages/BusinessRegister";
 import VolunteerRegister from "./pages/VolunteerRegister";
 import EligibilityVerification from "./pages/EligibilityVerification";
+import AccessibilityPreferences from "./pages/AccessibilityPreferences";
 import { auth, db } from "./firebase";
 import HomePage from "./pages/HomePage";
 import "./App.css";
@@ -58,6 +59,13 @@ function App() {
         />
       )}
 
+      {page === "preferences" && (
+          <AccessibilityPreferences
+            userId={profile?.uid}
+            role={profile?.role}
+          />
+        )}
+
 {/*Nav Bar */}
       <nav className= "bottom-nav">
         <button onClick={() => setPage("home")}>
@@ -73,6 +81,11 @@ function App() {
         <button onClick={() => setPage("eligibility")}>
           <i className="bi bi-person-check"></i>
           Eligibility Verification
+        </button>
+
+        <button onClick={() => setPage("preferences")}>
+          <i className="bi bi-universal-access"></i>
+          Accessibility Preferences
         </button>
       </nav>
     </div>
