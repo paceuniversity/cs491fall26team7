@@ -40,7 +40,7 @@ Jarin, Lavisha, Sophia, Karlensky
 
 * [Sprint planning](https://docs.google.com/spreadsheets/d/1QPovsCl21JCPHIKuZv_HY-5-a8emmrtS_d8uP349gWg/edit?gid=600775502#gid=600775502)
 * [Scrums](https://docs.google.com/document/d/1uVB_nXCb2XJwQnsBc3u5F8mtlQbFpBeM9Htepb2yUkU/edit?usp=sharing)
-* [Sprint demo video]()
+* [Sprint demo video](https://drive.google.com/file/d/12sOKukHS8RbTXmHlS5Hk1EZrvziGa7nL/view?usp=sharing)
 * [Sprint retrospective](https://github.com/paceuniversity/cs491fall26team7/blob/main/SPRINT_1_DEMO_RETROSPECTIVE.md)
 
 ### Sprint 2
