@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { registerAccount, friendlyAuthError } from "../services/accountService";
 
 function validate(form) {
   const errors = {};
@@ -29,17 +30,37 @@ export default function VolunteerRegister() {
     password: "",
   });
   const [errors, setErrors] = useState({});
+  const [submitting, setSubmitting] = useState(false);
+  const [createdAccount, setCreatedAccount] = useState(null);
 
   function handleChange(e) {
     setForm({ ...form, [e.target.name]: e.target.value });
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     const newErrors = validate(form);
     setErrors(newErrors);
-    if (Object.keys(newErrors).length === 0) {
-      console.log("Volunteer form is valid:", form);
+    if (Object.keys(newErrors).length > 0) return;
+
+    setSubmitting(true);
+    try {
+      const account = await registerAccount({
+        email: form.email.trim(),
+        password: form.password,
+        role: "volunteer",
+        name: form.fullName.trim(),
+        phone: form.phone.trim(),
+        area: form.area.trim(),
+        // Volunteers must be approved by an admin before accepting deliveries (US24)
+        status: "pending",
+      });
+      setCreatedAccount(account);
+    } catch (err) {
+      console.error("Volunteer sign-up failed:", err.code);
+      setErrors({ email: friendlyAuthError(err) });
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -49,6 +70,19 @@ export default function VolunteerRegister() {
       <p id={`${field}-error`} className="error" role="alert">
         {errors[field]}
       </p>
+    );
+  }
+
+  if (createdAccount) {
+    return (
+      <main>
+        <h1>Thank you for signing up!</h1>
+        <p role="status">
+          Welcome, {createdAccount.name}. Your volunteer account was created and is
+          waiting for approval. Once an administrator approves it, you'll be able to
+          accept delivery requests.
+        </p>
+      </main>
     );
   }
 
@@ -83,7 +117,9 @@ export default function VolunteerRegister() {
           aria-invalid={!!errors.password} aria-describedby="password-error" />
         {errorFor("password")}
 
-        <button type="submit">Sign up</button>
+        <button type="submit" disabled={submitting}>
+          {submitting ? "Creating account..." : "Sign up"}
+        </button>
       </form>
     </main>
   );
