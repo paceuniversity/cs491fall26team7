@@ -38,23 +38,23 @@ Deliver the RePlate MVP foundation with role-based account access, recipient eli
 
 ### Home page
 
-![RePlate home page](sprint1-home.png)
+![RePlate home page](https://github.com/paceuniversity/cs491fall26team7/blob/main/sprint1_images/sprint1-home.png)
 
 ### Recipient registration
 
-![Recipient registration page](sprint1-recipient-registration.png)
+![Recipient registration page](https://github.com/paceuniversity/cs491fall26team7/blob/main/sprint1_images/sprint1-recipient-registration.png)
 
 ### Business registration
 
-![Business registration page](sprint1-business-registration.png)
+![Business registration page](https://github.com/paceuniversity/cs491fall26team7/blob/main/sprint1_images/sprint1-business-registration.png)
 
 ### Eligibility verification
 
-![Eligibility verification page](sprint1-eligibility.png)
+![Eligibility verification page](https://github.com/paceuniversity/cs491fall26team7/blob/main/sprint1_images/sprint1-eligibility.png)
 
 ### Food listing management
 
-![Food listing management page](sprint1-food-listing.png)
+![Food listing management page](https://github.com/paceuniversity/cs491fall26team7/blob/main/sprint1_images/sprint1-food-listing.png)
 
 ## Sprint burndown
 
