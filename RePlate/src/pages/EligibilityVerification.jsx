@@ -4,6 +4,8 @@ import {
   validateEligibilityInput,
 } from "../domain/eligibility";
 import { saveEligibilityResult } from "../services/eligibilityService";
+import { doc, getDoc } from "firebase/firestore";
+import { db } from "../firebase";
 
 const EMPTY_FORM = {
   verificationCode: "",
@@ -29,6 +31,7 @@ export default function EligibilityVerification({ userId, role }) {
 
     const newErrors = validateEligibilityInput(form);
     setErrors(newErrors);
+
     if (Object.keys(newErrors).length > 0) return;
 
     if (!userId || role !== "recipient") {
@@ -36,15 +39,41 @@ export default function EligibilityVerification({ userId, role }) {
       return;
     }
 
-    const eligibilityResult = checkEligibility(form);
     setSubmitting(true);
+
     try {
+      const userRef = doc(db, "users", userId);
+      const userSnapshot = await getDoc(userRef);
+
+      if (!userSnapshot.exists()) {
+        setSubmitError("User account not found.");
+        return;
+      }
+
+      const userData = userSnapshot.data();
+
+      if (
+        form.verificationCode.trim().toUpperCase() !== userData.verificationCode
+      ) {
+        setSubmitError("Invalid verification code.");
+        return;
+      }
+
+      const eligibilityResult = {
+        status: "pending-review",
+        eligibilityTypes: [],
+        message:
+          "Your verification code was accepted. " +
+          "Your eligibility application is pending review.",
+      };
+
       await saveEligibilityResult(userId, eligibilityResult);
+
       setResult(eligibilityResult);
-    } catch {
-      setSubmitError(
-        "Your result could not be saved. Check your connection and try again.",
-      );
+    } catch (error) {
+      console.error("Eligibility verification error:", error);
+
+      setSubmitError(`Verification failed: ${error.code || error.message}`);
     } finally {
       setSubmitting(false);
     }
@@ -63,9 +92,9 @@ export default function EligibilityVerification({ userId, role }) {
     <section className="story-card" aria-labelledby="eligibility-title">
       <h2 id="eligibility-title">Check eligibility</h2>
       <p>
-        For this MVP, use a synthetic RePlate record to check low-income or
-        disability eligibility. Identity fields are checked in memory and are
-        not saved to your profile.
+        Enter the unique verification code you received when registering for
+        your RePlate account. Your application will be submitted for eligibility
+        review.
       </p>
 
       <details className="demo-records">

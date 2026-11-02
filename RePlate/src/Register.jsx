@@ -4,12 +4,18 @@ import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "./firebase";
 import "./Register.css";
 
+function generateVerificationCode() {
+  return "RPL-" + crypto.randomUUID().slice(0, 8).toUpperCase();
+}
+
 function Register() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [verificationCode, setVerificationCode] = useState("");
+  const [dateOfBirth, setDateOfBirth] = useState("");
 
   const handleRegister = async (e) => {
     e.preventDefault();
@@ -24,13 +30,19 @@ function Register() {
       );
 
       const user = userCredential.user;
+      const code = generateVerificationCode();
 
       await setDoc(doc(db, "users", user.uid), {
-        name: name.trim(),
-        email: user.email,
+        name: name,
+        email: email,
+        dateOfBirth: dateOfBirth,
         role: "recipient",
+        verificationCode: code,
+        eligibilityStatus: "pending",
         createdAt: serverTimestamp(),
       });
+
+      setVerificationCode(code);
 
       setMessage("Account created successfully!");
     } catch (error) {
@@ -48,6 +60,15 @@ function Register() {
           placeholder="Full Name"
           value={name}
           onChange={(e) => setName(e.target.value)}
+          required
+        />
+
+        <input
+          type="date"
+          id="dateOfBirth"
+          value={dateOfBirth}
+          onChange={(e) => setDateOfBirth(e.target.value)}
+          max={new Date().toLocaleDateString("en-CA")}
           required
         />
 
@@ -73,6 +94,20 @@ function Register() {
 
       {error && <p role="alert">{error}</p>}
       {message && <p>{message}</p>}
+
+      {verificationCode && (
+        <div className="verification-container">
+          <h3>Registration Successful!</h3>
+
+          <p>Your unique verification code is:</p>
+
+          <h2>{verificationCode}</h2>
+
+          <p>
+            Save this code. You will need it to complete your eligibility form.
+          </p>
+        </div>
+      )}
     </div>
   );
 }
