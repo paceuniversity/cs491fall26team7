@@ -15,8 +15,8 @@ Deliver the RePlate MVP foundation with role-based account access, recipient eli
 
 
 ## Stories planned versus implemented
-- **Planned points : ** 28 points
-- **Completed points: ** 25 points
+- **Planned points:** 28 points.
+- **Completed points:** 25 points
 
 ### Completed — 7 stories, 25 points
 
