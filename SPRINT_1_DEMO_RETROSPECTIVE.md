@@ -10,7 +10,7 @@ Deliver the RePlate MVP foundation with role-based account access, recipient eli
 ## Demo links
 
 - **Repository:** [paceuniversity/cs491fall26team7](https://github.com/paceuniversity/cs491fall26team7)
-- **Demo video:** (https://drive.google.com/file/d/12sOKukHS8RbTXmHlS5Hk1EZrvziGa7nL/view?usp=sharing)
+- **Demo video:** [RePlate Demo](https://drive.google.com/file/d/12sOKukHS8RbTXmHlS5Hk1EZrvziGa7nL/view?usp=sharing)
 - **GitHub Insights:** [Contributors](https://github.com/paceuniversity/cs491fall26team7/graphs/contributors) | [Activity](https://github.com/paceuniversity/cs491fall26team7/activity)
 
 
