@@ -1,7 +1,7 @@
 # RePlate Sprint 1 Demo and Retrospective
 
 **Presentation date:** November 2, 2026  
-**Sprint result:** 7 of 8 planned stories completed; 25 of 28 planned story points completed.
+**Sprint result:** 8 of 8 planned stories completed; 28 of 28 planned story points completed.
 
 ## Sprint goal
 
@@ -17,6 +17,12 @@ Deliver the RePlate MVP foundation with role-based account access, recipient eli
 ## Stories planned versus implemented
 - **Planned points:** 28 points
 - **Completed points:** 28 points
+
+## Integration work and team collaboration
+
+During final integration, Sophia connected recipient registration with the eligibility-verification workflow. She updated `Register.jsx`, `eligibility.js`, and `EligibilityVerification.jsx` so registered recipients can use the new verification process.
+
+This work crossed the original story/file assignments and helped integrate Jarin’s registration work with the eligibility-verification feature.
 
 ### Completed — 8 stories, 28 points
 
@@ -78,6 +84,7 @@ The team delivered the core RePlate user flows and completed 89% of the planned 
 ### Start doing
 
 - Agree on Firebase configuration, collections, and security rules at the beginning of the sprint.
+- Communicating often and reviewing teammate's commits.
 
 ### Stop doing
 
