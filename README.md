@@ -55,7 +55,7 @@ Product Owner: Sophia
 
 ### Sprint 3
 
-* [Sprint planning]()
+* [Sprint planning](https://docs.google.com/spreadsheets/d/1nRUJCQz22s_J_5XivkosArJft-WdiT6RWV_HCjIOaM4/edit?usp=sharing)
 * [Scrums]()
 * [Sprint demo video]()
 * [Sprint retrospective]()
