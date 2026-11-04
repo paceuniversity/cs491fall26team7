@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-
+import "./TextSizeControl.css";
 // US12: lets users make the text smaller or larger.
 // Works because the app's styles use "rem" sizes, which follow the root font size.
 const SIZES = { small: "14px", medium: "16px", large: "20px" };
