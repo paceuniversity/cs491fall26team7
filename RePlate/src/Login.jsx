@@ -4,7 +4,7 @@ import { doc, getDoc } from "firebase/firestore";
 import { auth, db } from "./firebase";
 import "./Login.css";
 
-function Login() {
+function Login({ setPage }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -32,7 +32,11 @@ function Login() {
 
       const userData = userDoc.data();
 
-      setMessage(`Welcome! You are logged in as ${userData.role}.`);
+      if (userData.role === "admin") {
+        setPage("admin");
+      } else {
+        setPage("home");
+      }
     } catch (error) {
       setError(error.message);
     }

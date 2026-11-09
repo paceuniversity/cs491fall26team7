@@ -11,6 +11,8 @@ import AccessibilityPreferences from "./pages/AccessibilityPreferences";
 import { auth, db } from "./firebase";
 import HomePage from "./pages/HomePage";
 import "./App.css";
+import AdminDashboard from "./adminDashboard";
+import AdminRoute from "./adminRoute";
 
 function App() {
   // Which page is showing: "login", "register", "food", "business", or "volunteer"
@@ -24,9 +26,7 @@ function App() {
         return;
       }
       try {
-        const profileSnapshot = await getDoc(
-          doc(db, "users", currentUser.uid),
-        );
+        const profileSnapshot = await getDoc(doc(db, "users", currentUser.uid));
         setProfile(
           profileSnapshot.exists()
             ? { uid: currentUser.uid, ...profileSnapshot.data() }
@@ -47,29 +47,29 @@ function App() {
       )}
 
       {page === "home" && <HomePage setPage={setPage} />}
-      {page === "login" && <Login />}
+      {page === "login" && <Login setPage={setPage} />}
       {page === "register" && <Register />}
       {page === "food" && <FoodListingsPage />}
       {page === "business" && <BusinessRegister />}
       {page === "volunteer" && <VolunteerRegister />}
       {page === "eligibility" && (
-        <EligibilityVerification
-          userId={profile?.uid}
-          role={profile?.role}
-        />
+        <EligibilityVerification userId={profile?.uid} role={profile?.role} />
       )}
 
       {page === "preferences" && (
-          <AccessibilityPreferences
-            userId={profile?.uid}
-            role={profile?.role}
-          />
-        )}
+        <AccessibilityPreferences userId={profile?.uid} role={profile?.role} />
+      )}
 
-{/*Nav Bar */}
-      <nav className= "bottom-nav">
+      {page === "admin" && (
+        <AdminRoute>
+          <AdminDashboard />
+        </AdminRoute>
+      )}
+
+      {/*Nav Bar */}
+      <nav className="bottom-nav">
         <button onClick={() => setPage("home")}>
-          <i className ="bi bi-house"></i>
+          <i className="bi bi-house"></i>
           Home
         </button>
 
