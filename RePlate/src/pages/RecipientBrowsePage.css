@@ -1,3 +1,101 @@
+.browse-layout {
+    display: flex;
+    flex-direction: row;
+    gap: 25px;
+    align-items: flex-start;
+    width: 100%;
+}
+
+.filter-sidebar {
+    width: 250px;
+    min-width: 250px;
+    padding: 20px;
+    border: 1px solid grey;
+    border-radius: 10px;
+    background-color: white;
+    box-sizing: border-box;
+}
+.filter-sidebar h2 {
+    font-size: 22px;
+    font-weight: bold;
+    color: #00c0c0;
+    margin-bottom: 20px;
+}
+
+.filter-sidebar h3 {
+    font-size: 18px;
+    font-weight: bold;
+    color: #00c0c0;
+    margin-top:20px;
+    margin-bottom: 10px;
+}
+
+.filter-sidebar label {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap:10px;
+    margin-bottom: 15px;
+    font-size: 15px;
+    font-weight: normal;
+    color: #00c0c0;
+}
+
+.filter-sidebar input [type="checkbox"] {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 22px;
+    height: 22px;
+    min-width:22px;
+    border: 2px solid #00c0c0;
+    border-radius: 4px;
+    background-color: white;
+    cursor: pointer;
+    margin: 0;
+}
+
+.filter-sidebar input[type="checkbox"]:checked {
+    background-color: #00c0c0;
+    box-shadow: inset 0 0 0 3px white;
+}
+
+.food-listings {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0,1fr));
+    gap: 20px;
+    align-content: start;
+}
+
+.food-listings .browse-search {
+    grid-column: 1 / -1;
+}
+
+.browse-search {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 1px solid grey;
+    border-radius: 5px;
+    padding: 10px;
+    margin-bottom: 20px;
+    background-color: white;
+}
+
+.browse-search input::placeholder {
+    color: grey;
+}
+
+.browse-search input {
+    width: 100%;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: grey;
+    font-size: 15px;
+}
+
 .recipient-browse {
     padding: 25px;
 }
@@ -11,7 +109,8 @@
     border-radius: 10px;
     padding: 15px;
     margin-bottom: 15px;
-    background-color: white 
+    background-color: white;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
 .food-card h2 {
