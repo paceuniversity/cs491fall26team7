@@ -8,6 +8,7 @@ import BusinessRegister from "./pages/BusinessRegister";
 import VolunteerRegister from "./pages/VolunteerRegister";
 import EligibilityVerification from "./pages/EligibilityVerification";
 import AccessibilityPreferences from "./pages/AccessibilityPreferences";
+import RecipientBrowsePage from "./pages/RecipientBrowsePage";
 import { auth, db } from "./firebase";
 import HomePage from "./pages/HomePage";
 import "./App.css";
@@ -50,6 +51,7 @@ function App() {
       {page === "login" && <Login />}
       {page === "register" && <Register />}
       {page === "food" && <FoodListingsPage />}
+      {page === "browse" && <RecipientBrowsePage />}
       {page === "business" && <BusinessRegister />}
       {page === "volunteer" && <VolunteerRegister />}
       {page === "eligibility" && (
@@ -76,6 +78,11 @@ function App() {
         <button onClick={() => setPage("food")}>
           <i className="bi bi-basket"></i>
           Food Listings
+        </button>
+
+        <button onClick={() => setPage("browse")}>
+          <i className="bi bi-search"></i>
+          Browse Food
         </button>
 
         <button onClick={() => setPage("eligibility")}>
