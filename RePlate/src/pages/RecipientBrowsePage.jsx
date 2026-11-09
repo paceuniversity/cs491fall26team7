@@ -1,3 +1,4 @@
+import { useState } from "react";
 import "./RecipientBrowsePage.css"; 
 
 // Sample food litings
@@ -22,18 +23,50 @@ const listings = [
 // Display the available food listings for recipients to browse and pick up.
 
 export default function RecipientBrowsePage() {
+    const [location, setLocation] = useState("");
+    const [showLocationInput, setShowLocationInput] = useState(false);
+    const [newLocation, setNewLocation] = useState("");
+
     return (
         <main className="recipient-browse">
             <h1>Available Food</h1>
 
+            <div className="browse-search-container">
+
+                <button 
+                className="set-location"
+                onClick={() => setShowLocationInput(true)} >
+
+                <i className="bi bi-geo-alt"></i> 
+                
+                Set Location
+            </button>
+
             <div className="browse-search">
+
                 <i className="bi bi-search"></i>
                 <input
                     type="text"
                     placeholder="Search available food, resturants, or categories..."
                 />
+                </div>
             </div>
 
+            
+
+            {showLocationInput && (
+                <div>
+                    <input
+                        type="text"
+                        placeholder="Enter your location..."
+                        value={newLocation}
+                        onChange={(e) => setNewLocation(e.target.value)}
+                    />
+                </div>
+            )}
+            
+            
+        
             <div className="browse-layout">
 
                 <aside className="filter-sidebar">
