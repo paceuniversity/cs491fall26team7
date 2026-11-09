@@ -13,6 +13,7 @@ import HomePage from "./pages/HomePage";
 import "./App.css";
 import AdminDashboard from "./adminDashboard";
 import AdminRoute from "./adminRoute";
+import TextSizeControl from "./components/TextSizeControl";
 
 function App() {
   // Which page is showing: "login", "register", "food", "business", or "volunteer"
@@ -42,6 +43,9 @@ function App() {
   //back Button functionality
   return (
     <div>
+      {/* US12: text size control, shown on every page */}
+      <TextSizeControl />
+
       {page !== "home" && (
         <button onClick={() => setPage("home")}>Back to Home</button>
       )}
