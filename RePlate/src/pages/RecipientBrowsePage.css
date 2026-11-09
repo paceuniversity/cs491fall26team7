@@ -1,0 +1,19 @@
+.recipient-browse {
+    padding: 25px;
+}
+
+.recipient-browse h1 {
+    margin-bottom: 20px;
+}
+
+.food-card {
+    border: 1px solid #878686;
+    border-radius: 10px;
+    padding: 15px;
+    margin-bottom: 15px;
+    background-color: white 
+}
+
+.food-card h2 {
+    margin-bottom: 10px;
+}
