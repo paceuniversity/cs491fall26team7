@@ -48,7 +48,7 @@ Product Owner: Sophia
 
 ### Sprint 2
 
-* [Sprint planning](https://docs.google.com/spreadsheets/d/1NdSqhhLAVxuu5Q-hF_eoqMI8XxghxTH9Ws0XfYGcFLk/edit?usp=sharing)
+* [Sprint planning](https://docs.google.com/spreadsheets/d/1QPovsCl21JCPHIKuZv_HY-5-a8emmrtS_d8uP349gWg/edit?usp=sharing)
 * [Scrums](https://docs.google.com/document/d/1qgUslwgReB9b-Znv4yZY_CniqC-FMO8gk8ruUi7Mmtc/edit?usp=sharing)
 * [Sprint demo video]()
 * [Sprint retrospective]()
