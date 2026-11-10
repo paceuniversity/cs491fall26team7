@@ -14,6 +14,7 @@ import "./App.css";
 import AdminDashboard from "./adminDashboard";
 import AdminRoute from "./adminRoute";
 import TextSizeControl from "./components/TextSizeControl";
+import VolunteerDeliveries from "./pages/VolunteerDeliveries";
 
 function App() {
   // Which page is showing: "login", "register", "food", "business", or "volunteer"
@@ -64,6 +65,10 @@ function App() {
         <AccessibilityPreferences userId={profile?.uid} role={profile?.role} />
       )}
 
+      {page === "volunteer-deliveries" && (
+        <VolunteerDeliveries profile={profile} />
+      )}
+
       {page === "admin" && (
         <AdminRoute>
           <AdminDashboard />
@@ -91,6 +96,13 @@ function App() {
           <i className="bi bi-universal-access"></i>
           Accessibility Preferences
         </button>
+
+        {profile?.role === "volunteer" && (
+          <button onClick={() => setPage("volunteer-deliveries")}>
+            <i className="bi bi-bicycle"></i>
+            Volunteer Deliveries
+          </button>
+        )}
       </nav>
     </div>
   );
