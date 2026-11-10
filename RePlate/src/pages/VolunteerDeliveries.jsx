@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { isApprovedVolunteer } from "../domain/delivery";
-import { getAvailableDeliveryOpportunities } from "../services/deliveryService";
+import {
+  acceptDeliveryRequest,
+  getAvailableDeliveryOpportunities,
+} from "../services/deliveryService";
 import "./VolunteerDeliveries.css";
 
 function formatPickupTime(value) {
@@ -19,6 +22,8 @@ export default function VolunteerDeliveries({ profile }) {
   const [opportunities, setOpportunities] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [acceptingId, setAcceptingId] = useState("");
   const [refreshCount, setRefreshCount] = useState(0);
 
   const userId = profile?.uid;
@@ -57,6 +62,31 @@ export default function VolunteerDeliveries({ profile }) {
       active = false;
     };
   }, [approvalStatus, refreshCount, role, userId, volunteerArea]);
+
+  async function handleAccept(delivery) {
+    setAcceptingId(delivery.id);
+    setError("");
+    setMessage("");
+
+    try {
+      await acceptDeliveryRequest(delivery.id, userId);
+      setOpportunities((currentOpportunities) =>
+        currentOpportunities.filter(
+          (opportunity) => opportunity.id !== delivery.id,
+        ),
+      );
+      setMessage(
+        `${delivery.foodSummary || "The delivery"} was added to your assigned deliveries.`,
+      );
+    } catch (acceptError) {
+      setError(
+        acceptError.message ||
+          "This delivery could not be accepted. Refresh and try again.",
+      );
+    } finally {
+      setAcceptingId("");
+    }
+  }
 
   if (!profile || role !== "volunteer") {
     return (
@@ -98,6 +128,7 @@ export default function VolunteerDeliveries({ profile }) {
 
       {loading && <p role="status">Loading available deliveries...</p>}
       {error && <p role="alert">{error}</p>}
+      {message && <p role="status">{message}</p>}
 
       {!loading && !error && opportunities.length === 0 && (
         <p role="status">
@@ -127,6 +158,13 @@ export default function VolunteerDeliveries({ profile }) {
                 <dd>{formatPickupTime(delivery.pickupWindowStart)}</dd>
               </div>
             </dl>
+            <button
+              type="button"
+              disabled={Boolean(acceptingId)}
+              onClick={() => handleAccept(delivery)}
+            >
+              {acceptingId === delivery.id ? "Accepting..." : "Accept delivery"}
+            </button>
           </article>
         ))}
       </div>

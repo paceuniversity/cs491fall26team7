@@ -2,10 +2,15 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
-import { getAvailableDeliveryOpportunities } from "../services/deliveryService";
+import userEvent from "@testing-library/user-event";
+import {
+  acceptDeliveryRequest,
+  getAvailableDeliveryOpportunities,
+} from "../services/deliveryService";
 import VolunteerDeliveries from "./VolunteerDeliveries";
 
 vi.mock("../services/deliveryService", () => ({
+  acceptDeliveryRequest: vi.fn(),
   getAvailableDeliveryOpportunities: vi.fn(),
 }));
 
@@ -16,8 +21,13 @@ const APPROVED_VOLUNTEER = {
   area: "10010",
 };
 
-describe("VolunteerDeliveries — US19", () => {
+describe("VolunteerDeliveries", () => {
   beforeEach(() => {
+    vi.mocked(acceptDeliveryRequest).mockResolvedValue({
+      id: "delivery-1",
+      status: "accepted",
+      volunteerId: "volunteer-1",
+    });
     vi.mocked(getAvailableDeliveryOpportunities).mockResolvedValue([
       {
         id: "delivery-1",
@@ -28,6 +38,26 @@ describe("VolunteerDeliveries — US19", () => {
         pickupWindowStart: "2026-11-10T17:00:00.000Z",
       },
     ]);
+  });
+
+  it("allows an approved volunteer to accept an available delivery", async () => {
+    const user = userEvent.setup();
+    render(<VolunteerDeliveries profile={APPROVED_VOLUNTEER} />);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Accept delivery" }),
+    );
+
+    expect(acceptDeliveryRequest).toHaveBeenCalledWith(
+      "delivery-1",
+      "volunteer-1",
+    );
+    expect(
+      await screen.findByText(
+        "Prepared sandwiches was added to your assigned deliveries.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Prepared sandwiches")).not.toBeInTheDocument();
   });
 
   afterEach(() => {

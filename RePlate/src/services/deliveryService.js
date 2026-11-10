@@ -1,4 +1,12 @@
-import { collection, getDocs, query, where } from "firebase/firestore";
+import {
+  collection,
+  doc,
+  getDocs,
+  query,
+  runTransaction,
+  serverTimestamp,
+  where,
+} from "firebase/firestore";
 import { db } from "../firebase";
 import {
   DELIVERY_STATUS,
@@ -25,4 +33,38 @@ export async function getAvailableDeliveryOpportunities(volunteerArea = "") {
       isDeliveryNearVolunteer(delivery, volunteerArea),
     ),
   );
+}
+
+export async function acceptDeliveryRequest(deliveryId, volunteerId) {
+  if (!deliveryId || !volunteerId) {
+    throw new Error("A delivery and volunteer are required.");
+  }
+
+  const deliveryReference = doc(db, DELIVERY_REQUESTS_COLLECTION, deliveryId);
+
+  return runTransaction(db, async (transaction) => {
+    const deliverySnapshot = await transaction.get(deliveryReference);
+    if (!deliverySnapshot.exists()) {
+      throw new Error("This delivery request no longer exists.");
+    }
+
+    const delivery = deliverySnapshot.data();
+    if (delivery.status !== DELIVERY_STATUS.AVAILABLE) {
+      throw new Error("This delivery has already been accepted.");
+    }
+
+    transaction.update(deliveryReference, {
+      status: DELIVERY_STATUS.ACCEPTED,
+      volunteerId,
+      acceptedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    return {
+      id: deliverySnapshot.id,
+      ...delivery,
+      status: DELIVERY_STATUS.ACCEPTED,
+      volunteerId,
+    };
+  });
 }
