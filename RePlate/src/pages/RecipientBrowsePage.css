@@ -47,3 +47,31 @@
     color: black;
     font-weight: 700;
 }
+
+/* Set Location button */
+
+.location-button {
+    margin-left: 60px;
+    padding: 10px 22px;
+    background: rgb(0, 182, 182);
+    border: none;
+    border-radius: 25px;
+    color: white;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+ .location-button:hover {
+    background: rgb(0, 154, 154);
+ }
+
+ .location-button {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+ }
+
+.location-button i {
+    font-size: 22px;
+}
