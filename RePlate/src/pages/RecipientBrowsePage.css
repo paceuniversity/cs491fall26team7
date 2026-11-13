@@ -75,3 +75,31 @@
 .location-button i {
     font-size: 22px;
 }
+
+/* Search bar */
+
+.search-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: 25px;
+    padding: 9px 15px;
+    background-color: #e8e8e8;
+    border-radius: 25px;
+    width: 280px;
+}
+
+.search-bar i {
+    font-size: 20px;
+    color: black;
+}
+
+.search-bar input {
+    width: 100%;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: black;
+    font-size: 20px;
+    font-family: "Trebuchet MS", sans-serif;
+}
