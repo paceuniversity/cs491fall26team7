@@ -48,6 +48,15 @@ export default function RecipientBrowsePage() {
                         onClick = {() => setDeliveryMode("pickup")}> Pickup
                     </button>
                 </div>
+
+{/* Set Location button */}
+                    <button
+                        type = "button"
+                        className = "location-button"
+                        onClick = {() => setShowLocationInput(!showLocationInput)}>
+                        
+                        <i className="bi bi-geo-alt-fill"></i> Set Location
+                    </button>
             </nav>
         </main>
     );
