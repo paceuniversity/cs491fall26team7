@@ -45,7 +45,7 @@
 .delivery-toggle button.activated {
     background: #c3c3c3;
     color: black;
-    font-weight: 700;
+    font-weight: 500;
 }
 
 /* Set Location button */
@@ -86,7 +86,7 @@
     padding: 9px 15px;
     background-color: #e8e8e8;
     border-radius: 25px;
-    width: 280px;
+    width: 400px;
 }
 
 .search-bar i {
