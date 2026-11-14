@@ -12,6 +12,10 @@ import RecipientBrowsePage from "./pages/RecipientBrowsePage";
 import { auth, db } from "./firebase";
 import HomePage from "./pages/HomePage";
 import "./App.css";
+import AdminDashboard from "./adminDashboard";
+import AdminRoute from "./adminRoute";
+import TextSizeControl from "./components/TextSizeControl";
+import VolunteerDeliveries from "./pages/VolunteerDeliveries";
 
 function App() {
   // Which page is showing: "login", "register", "food", "business", or "volunteer"
@@ -25,9 +29,7 @@ function App() {
         return;
       }
       try {
-        const profileSnapshot = await getDoc(
-          doc(db, "users", currentUser.uid),
-        );
+        const profileSnapshot = await getDoc(doc(db, "users", currentUser.uid));
         setProfile(
           profileSnapshot.exists()
             ? { uid: currentUser.uid, ...profileSnapshot.data() }
@@ -43,35 +45,42 @@ function App() {
   //back Button functionality
   return (
     <div>
+      {/* US12: text size control, shown on every page */}
+      <TextSizeControl />
+
       {page !== "home" && (
         <button onClick={() => setPage("home")}>Back to Home</button>
       )}
 
       {page === "home" && <HomePage setPage={setPage} />}
-      {page === "login" && <Login />}
+      {page === "login" && <Login setPage={setPage} />}
       {page === "register" && <Register />}
       {page === "food" && <FoodListingsPage />}
       {page === "browse" && <RecipientBrowsePage />}
       {page === "business" && <BusinessRegister />}
       {page === "volunteer" && <VolunteerRegister />}
       {page === "eligibility" && (
-        <EligibilityVerification
-          userId={profile?.uid}
-          role={profile?.role}
-        />
+        <EligibilityVerification userId={profile?.uid} role={profile?.role} />
       )}
 
       {page === "preferences" && (
-          <AccessibilityPreferences
-            userId={profile?.uid}
-            role={profile?.role}
-          />
-        )}
+        <AccessibilityPreferences userId={profile?.uid} role={profile?.role} />
+      )}
 
-{/*Nav Bar */}
-      <nav className= "bottom-nav">
+      {page === "volunteer-deliveries" && (
+        <VolunteerDeliveries profile={profile} />
+      )}
+
+      {page === "admin" && (
+        <AdminRoute>
+          <AdminDashboard />
+        </AdminRoute>
+      )}
+
+      {/*Nav Bar */}
+      <nav className="bottom-nav">
         <button onClick={() => setPage("home")}>
-          <i className ="bi bi-house"></i>
+          <i className="bi bi-house"></i>
           Home
         </button>
 
@@ -94,6 +103,13 @@ function App() {
           <i className="bi bi-universal-access"></i>
           Accessibility Preferences
         </button>
+
+        {profile?.role === "volunteer" && (
+          <button onClick={() => setPage("volunteer-deliveries")}>
+            <i className="bi bi-bicycle"></i>
+            Volunteer Deliveries
+          </button>
+        )}
       </nav>
     </div>
   );
