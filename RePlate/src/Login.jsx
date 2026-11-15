@@ -34,11 +34,13 @@ function Login({ setPage }) {
 
       if (userData.role === "admin") {
         setPage("admin");
+      } else if (userData.role === "business") {
+        setPage("business-dashboard");
       } else {
         setPage("home");
       }
     } catch (error) {
-      setError(error.message);
+      setError(WebTransportError.message);
     }
   };
 
