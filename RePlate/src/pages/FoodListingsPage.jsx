@@ -1,6 +1,8 @@
 //User story 15: As a business, I want to publish available surplus food listinfs so that eligible recipients can request food before it goes to waste.
 //User story 16: As a business, I want to update or remove my food listings so that recipients only see food that is available.
 import { useState } from "react";
+import { db } from "../firebase";
+import { collection, addDoc } from "firebase/firestore"
 import "./FoodListingsPage.css";
 
 function validate(form) {
@@ -53,28 +55,31 @@ export default function FoodListingsPage() {
     setForm({ ...form, [e.target.name]: e.target.value });
   }
   // Allows the user to add a new food listing or update an existing one, with validation.
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     const newErrors = validate(form);
     setErrors(newErrors);
 
     if (Object.keys(newErrors).length === 0) {
-      if (editIndex === null) {
-        setListings([...listings, form]);
-      } else {
-        const updatedListings = [...listings];
-        updatedListings[editIndex] = form;
-        setListings(updatedListings);
-        setEditIndex(null);
-      }
+      try {
+        await addDoc(collection(db, "foodListings"), {
+          foodName: form.foodName,
+          quantity: Number(form.quantity),
+          description: form.description,
+          pickupStartTime: form.pickupStartTime,
+          pickupEndTime: form.pickupEndTime,
+          status: "available",
+        });
 
-      setForm({
-        foodName: "",
-        quantity: "",
-        description: "",
-        pickupStartTime: "",
-        pickupEndTime: "",
-      });
+        console.log("Food Listing was added successfully.");
+
+        setForm({
+          foodName: "", quantity: "", description: "", pickupStartTime: "", pickupEndTime: "",
+        });
+
+      } catch (error) {
+        console.error("Can't add food listing:", error);
+      }
     }
   }
 
