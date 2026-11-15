@@ -175,61 +175,79 @@ export default function BusinessDashboard() {
             </div>
 
             <form onSubmit={handleSubmit}>
-              <label htmlFor="quantity">Quantity:</label>
-          <input
-            type="number"
-            id="quantity"
-            name="quantity"
-            value={form.quantity}
-            onChange={handleChange}
-            aria-invalid={!!errors.quantity}
-            aria-describedby="quantity-error"
-          />
-          {errorFor("quantity")}
-        </div>
-        <div>
-          <label htmlFor="description">Description:</label>
-          <textarea
-            id="description"
-            name="description"
-            value={form.description}
-            onChange={handleChange}
-            aria-invalid={!!errors.description}
-            aria-describedby="description-error"
-          />
-          {errorFor("description")}
-        </div>
-        <div>
-          <label htmlFor="pickupStartTime">Pickup Start Time:</label>
-          <input
-            type="datetime-local"
-            id="pickupStartTime"
-            name="pickupStartTime"
-            value={form.pickupStartTime}
-            onChange={handleChange}
-            aria-invalid={!!errors.pickupStartTime}
-            aria-describedby="pickupStartTime-error"
-          />
-          {errorFor("pickupStartTime")}
-        </div>
-        <div>
-          <label htmlFor="pickupEndTime">Pickup End Time:</label>
-          <input
-            type="datetime-local"
-            id="pickupEndTime"
-            name="pickupEndTime"
-            value={form.pickupEndTime}
-            onChange={handleChange}
-            aria-invalid={!!errors.pickupEndTime}
-            aria-describedby="pickupEndTime-error"
-          />
-          {errorFor("pickupEndTime")}
-        </div>
 
-        <button type="submit">
-          {editIndex === null ? "Add Listing" : "Save Changes"}
-        </button>
-      </form>
+            <div>
+              <label htmlFor = "foodName">Food Name:</label>
+              <input
+                type = "text"
+                id = "foodName"
+                name= "foodName"
+                value = {form.foodName}
+                onChange = {handleChange}
+                aria-invalid = {!!errors.foodName}
+                aria-describeby = "foodName-error"
+              />
+              {errorFor("foodName")}
+            </div>
+            <div>
+              <label htmlFor="quantity">Quantity:</label>
+              <input
+                type="number"
+                id="quantity"
+                name="quantity"
+                value={form.quantity}
+                onChange={handleChange}
+                aria-invalid={!!errors.quantity}
+                aria-describedby="quantity-error"
+              />
+              {errorFor("quantity")}
+            </div>
+            <div>
+              <label htmlFor="description">Description:</label>
+              <textarea
+                id="description"
+                name="description"
+                value={form.description}
+                onChange={handleChange}
+                aria-invalid={!!errors.description}
+                aria-describedby="description-error"
+              />
+              {errorFor("description")}
+            </div>
+            <div>
+              <label htmlFor="pickupStartTime">Pickup Start Time:</label>
+              <input
+                type="datetime-local"
+                id="pickupStartTime"
+                name="pickupStartTime"
+                value={form.pickupStartTime}
+                onChange={handleChange}
+                aria-invalid={!!errors.pickupStartTime}
+                aria-describedby="pickupStartTime-error"
+              />
+              {errorFor("pickupStartTime")}
+            </div>
+            <div>
+              <label htmlFor="pickupEndTime">Pickup End Time:</label>
+              <input
+                type="datetime-local"
+                id="pickupEndTime"
+                name="pickupEndTime"
+                value={form.pickupEndTime}
+                onChange={handleChange}
+                aria-invalid={!!errors.pickupEndTime}
+                aria-describedby="pickupEndTime-error"
+              />
+              {errorFor("pickupEndTime")}
+            </div>
+
+            <button type="submit">
+              {editIndex === null ? "Add Listing" : "Save Changes"}
+            </button>
+          </form>
+        </div>
+      </div>
+    )}
 
 
       <h2>Current Listings</h2>
