@@ -51,6 +51,7 @@ export default function BusinessDashboard() {
   const [errors, setErrors] = useState({});
   const [listings, setListings] = useState([]);
   const [editIndex, setEditIndex] = useState(null);
+  const [showForm, setShowForm] = useState(false);
   
   useEffect(() => { const user = auth.currentUser;
     if (!user) return;
@@ -140,26 +141,41 @@ export default function BusinessDashboard() {
     );
   }
 
-  // Return the form for adding food listings and display the current listings.
+  
   return (
-    <main className="FoodListingForm">
-      <h1>Food Listings</h1>
-      <form onSubmit={handleSubmit}>
-        <div>
-          <label htmlFor="foodName">Food Name:</label>
-          <input
-            type="text"
-            id="foodName"
-            name="foodName"
-            value={form.foodName}
-            onChange={handleChange}
-            aria-invalid={!!errors.foodName}
-            aria-describedby="foodName-error"
-          />
-          {errorFor("foodName")}
-        </div>
-        <div>
-          <label htmlFor="quantity">Quantity:</label>
+    <main className = "FoodListingForm">
+      {/*Dashboard heading and Add button */}
+      <div className = "dashboard-header">
+        <h1>Food Listing</h1>
+
+        <button
+          type = "button"
+          onClick = {() => {
+            setForm({foodName: "", quantity: "", description: "", pickupStartTime: "", pickupEndTime: "", });
+            setEditIndex(null);
+            setErrors({});
+            setShowForm(true);
+          }} > + Add Food Listing
+        </button>
+      </div>
+
+      {showForm && (
+        <div className = "listing-popup">
+          <div className = "popup-content">
+
+            <div className = "popup-header">
+              <h2>
+                {editIndex === null ? "Add Food Listing" : "Edit Food Listing"}
+              </h2>
+
+              <button
+                type = "button"
+                onClick={() => setShowForm(false)} > Close
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit}>
+              <label htmlFor="quantity">Quantity:</label>
           <input
             type="number"
             id="quantity"
@@ -214,6 +230,7 @@ export default function BusinessDashboard() {
           {editIndex === null ? "Add Listing" : "Save Changes"}
         </button>
       </form>
+
 
       <h2>Current Listings</h2>
       <ul>
