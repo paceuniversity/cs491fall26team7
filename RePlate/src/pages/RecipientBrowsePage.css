@@ -1,0 +1,105 @@
+/*Nav Bar and Logo */
+
+.recipient-navbar {
+    display: flex;
+    align-items: center;
+    padding: 10px 5px 15px;
+    border-bottom: 1px solid #cecece;
+    box-shadow: 0px 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.replate-logo {
+    font-family: "Arial Rounded MT Bold", sans-serif;
+    font-size: 30px;
+    font-weight: bold;
+    color: black;
+    letter-spacing: -1.2px;
+}
+
+.replate-logo span:last-child {
+    color: rgb(0, 182, 182);
+}
+
+/* Delivery Pickup toggle */
+
+.delivery-toggle {
+    display: flex;
+    background: #e8e8e8;
+    border-radius: 30px;
+    overflow: hidden;
+    margin-left: 60px;
+}
+
+.delivery-toggle button {
+    min-width: 100px;
+    border: none;
+    background: transparent;
+    color: black;
+    border-radius: 25px;
+    padding: 10px 22px;
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.delivery-toggle button.activated {
+    background: #c3c3c3;
+    color: black;
+    font-weight: 500;
+}
+
+/* Set Location button */
+
+.location-button {
+    margin-left: 60px;
+    padding: 10px 22px;
+    background: rgb(0, 182, 182);
+    border: none;
+    border-radius: 25px;
+    color: white;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+ .location-button:hover {
+    background: rgb(0, 154, 154);
+ }
+
+ .location-button {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+ }
+
+.location-button i {
+    font-size: 22px;
+}
+
+/* Search bar */
+
+.search-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: 25px;
+    padding: 9px 15px;
+    background-color: #e8e8e8;
+    border-radius: 25px;
+    width: 400px;
+}
+
+.search-bar i {
+    font-size: 20px;
+    color: black;
+}
+
+.search-bar input {
+    width: 100%;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: black;
+    font-size: 20px;
+    font-family: "Trebuchet MS", sans-serif;
+}

@@ -3,11 +3,12 @@ import { onAuthStateChanged } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
 import Register from "./register.jsx";
 import Login from "./Login";
-import FoodListingsPage from "./pages/FoodListingsPage";
+import BusinessDashboard from "./pages/BusinessDashboard.jsx";
 import BusinessRegister from "./pages/BusinessRegister";
 import VolunteerRegister from "./pages/VolunteerRegister";
 import EligibilityVerification from "./pages/EligibilityVerification";
 import AccessibilityPreferences from "./pages/AccessibilityPreferences";
+import RecipientBrowsePage from "./pages/RecipientBrowsePage";
 import { auth, db } from "./firebase";
 import HomePage from "./pages/HomePage";
 import "./App.css";
@@ -54,8 +55,9 @@ function App() {
       {page === "home" && <HomePage setPage={setPage} />}
       {page === "login" && <Login setPage={setPage} />}
       {page === "register" && <Register />}
-      {page === "food" && <FoodListingsPage />}
-      {page === "business" && <BusinessRegister />}
+      {page === "business-dashboard" && <BusinessDashboard />}
+      {page === "browse" && <RecipientBrowsePage />}
+      {page === "business" && <BusinessRegister setPage = {setPage} />}
       {page === "volunteer" && <VolunteerRegister />}
       {page === "eligibility" && (
         <EligibilityVerification userId={profile?.uid} role={profile?.role} />
@@ -82,9 +84,14 @@ function App() {
           Home
         </button>
 
-        <button onClick={() => setPage("food")}>
+        <button onClick={() => setPage("business-dashboard")}>
           <i className="bi bi-basket"></i>
           Food Listings
+        </button>
+
+        <button onClick={() => setPage("browse")}>
+          <i className="bi bi-search"></i>
+          Browse Food
         </button>
 
         <button onClick={() => setPage("eligibility")}>
