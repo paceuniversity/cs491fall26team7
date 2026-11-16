@@ -38,6 +38,9 @@ function validate(form) {
 
   return errors;
 }
+//Prepare food image 
+
+
 
 //Adding a new food listing form with validation and displaying the current listings.
 export default function BusinessDashboard() {
@@ -52,6 +55,7 @@ export default function BusinessDashboard() {
   const [errors, setErrors] = useState({});
   const [image, setImage] = useState(null); 
   const [imagePreview, setImagePreview] = useState("");
+  const [imageData, setImageData] = useState("");
   const [listings, setListings] = useState([]);
   const [editIndex, setEditIndex] = useState(null);
   const [showForm, setShowForm] = useState(false);
@@ -79,6 +83,20 @@ export default function BusinessDashboard() {
     if(file) {
       setImage(file);
       setImagePreview(URL.createObjectURL(file));
+
+      const reader = new FileReader();
+
+      reader.onloadend = () => {
+        if (reader.result.length > 900000) {
+          alert("This photo is too large. Please choose a smaller image.");
+          setImage(null);
+          setImagePreview("");
+          setImageData("");
+          return;
+        }
+        setImageData(reader.result);
+      };
+      reader.readAsDataURL(file);
     }
   }
   // Allows the user to add a new food listing or update an existing one, with validation.
@@ -95,6 +113,7 @@ export default function BusinessDashboard() {
           description: form.description,
           pickupStartTime: form.pickupStartTime,
           pickupEndTime: form.pickupEndTime,
+          image: imageData,
           status: "available",
           businessId: auth.currentUser.uid,
           createdAt: serverTimestamp()
@@ -105,6 +124,10 @@ export default function BusinessDashboard() {
         setForm({
           foodName: "", quantity: "", description: "", pickupStartTime: "", pickupEndTime: "",
         });
+
+        setImage(null);
+        setImagePreview("");
+        setImageData("");
 
       } catch (error) {
         console.error("Can't add food listing:", error);
