@@ -6,6 +6,7 @@ import {collection,addDoc,onSnapshot, query, where, updateDoc, deleteDoc, doc, s
 import "./BusinessDashboard.css";
 
 
+
 function validate(form) {
   const errors = {};
 
@@ -49,9 +50,12 @@ export default function BusinessDashboard() {
   });
 
   const [errors, setErrors] = useState({});
+  const [image, setImage] = useState(null); 
+  const [imagePreview, setImagePreview] = useState("");
   const [listings, setListings] = useState([]);
   const [editIndex, setEditIndex] = useState(null);
   const [showForm, setShowForm] = useState(false);
+  
   
   useEffect(() => { const user = auth.currentUser;
     if (!user) return;
@@ -67,6 +71,15 @@ export default function BusinessDashboard() {
 
   function handleChange(e) {
     setForm({ ...form, [e.target.name]: e.target.value });
+  }
+
+  function handleImageChange(e) {
+    const file = e.target.files[0];
+
+    if(file) {
+      setImage(file);
+      setImagePreview(URL.createObjectURL(file));
+    }
   }
   // Allows the user to add a new food listing or update an existing one, with validation.
   async function handleSubmit(e) {
@@ -176,6 +189,27 @@ export default function BusinessDashboard() {
 
             <form onSubmit={handleSubmit}>
 
+            <div className = "image-upload">
+              <label htmlFor = "foodImage"> 
+                {imagePreview && <img src = {imagePreview} alt = "Food preview" />}
+                {! imagePreview && (
+                  <>
+                    <i className = "bi bi-image upload-icon"></i>
+                    <p>Add Photo</p>
+                    <small>Click to upload PNG or JPG</small>
+                  </>
+                )}
+              </label>
+
+              <input
+                type = "file"
+                id = "foodImage"
+                accept = "image/png, image/jpeg"
+                onChange = {handleImageChange}
+                hidden
+              />
+            </div>
+
             <div>
               <label htmlFor = "foodName">Food Name:</label>
               <input
@@ -189,6 +223,7 @@ export default function BusinessDashboard() {
               />
               {errorFor("foodName")}
             </div>
+
             <div>
               <label htmlFor="quantity">Quantity:</label>
               <input
