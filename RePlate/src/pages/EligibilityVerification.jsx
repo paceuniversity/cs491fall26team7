@@ -13,7 +13,7 @@ const EMPTY_FORM = {
   dateOfBirth: "",
 };
 
-export default function EligibilityVerification({ userId, role }) {
+export default function EligibilityVerification({ userId, role, setPage }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [errors, setErrors] = useState({});
   const [result, setResult] = useState(null);
@@ -70,6 +70,11 @@ export default function EligibilityVerification({ userId, role }) {
       await saveEligibilityResult(userId, eligibilityResult);
 
       setResult(eligibilityResult);
+
+      setTimeout(() => {
+        setPage("browse");
+      }, 2000);
+      
     } catch (error) {
       console.error("Eligibility verification error:", error);
 

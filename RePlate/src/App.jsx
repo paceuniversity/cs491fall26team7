@@ -54,13 +54,12 @@ function App() {
 
       {page === "home" && <HomePage setPage={setPage} />}
       {page === "login" && <Login setPage={setPage} />}
-      {page === "register" && <Register />}
+      {page === "register" && <Register setPage={setPage} />}
       {page === "business-dashboard" && <BusinessDashboard />}
       {page === "browse" && <RecipientBrowsePage />}
       {page === "business" && <BusinessRegister setPage = {setPage} />}
       {page === "volunteer" && <VolunteerRegister />}
-      {page === "eligibility" && (
-        <EligibilityVerification userId={profile?.uid} role={profile?.role} />
+      {page === "eligibility" && (<EligibilityVerification userId={profile?.uid} role={profile?.role} setPage = {setPage} />
       )}
 
       {page === "preferences" && (

@@ -8,7 +8,7 @@ function generateVerificationCode() {
   return "RPL-" + crypto.randomUUID().slice(0, 8).toUpperCase();
 }
 
-function Register() {
+function Register({ setPage }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -43,8 +43,12 @@ function Register() {
       });
 
       setVerificationCode(code);
-
       setMessage("Account created successfully!");
+
+      setTimeout(() => {
+        setPage("eligibility");
+      }, 1000);
+
     } catch (error) {
       setError(error.message);
     }
