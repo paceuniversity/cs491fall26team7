@@ -107,20 +107,30 @@ export default function BusinessDashboard() {
 
     if (Object.keys(newErrors).length === 0) {
       try {
-        await addDoc(collection(db, "foodListings"), {
-          foodName: form.foodName,
-          quantity: Number(form.quantity),
-          description: form.description,
-          pickupStartTime: form.pickupStartTime,
-          pickupEndTime: form.pickupEndTime,
-          image: imageData,
-          status: "available",
-          businessId: auth.currentUser.uid,
-          createdAt: serverTimestamp()
-        });
-
-        console.log("Food Listing was added successfully.");
-
+        if (editIndex === null) {
+          await addDoc(collection(db, "foodListings"), {
+            foodName: form.foodName,
+            quantity: Number(form.quantity),
+            description: form.description,
+            pickupStartTime: form.pickupStartTime,
+            pickupEndTime: form.pickupEndTime,
+            image: imageData,
+            status: "available",
+            businessId: auth.currentUser.uid,
+            createdAt: serverTimestamp()
+          });
+    } else {
+      const listing = listings[editIndex];
+      await updateDoc(doc(db, "foodListings", listing.id), {
+        foodName: form.foodName,
+        quantity: Number(form.quantity),
+        description: form.description,
+        pickupStartTime: form.pickupStartTime,
+        pickupEndTime: form.pickupEndTime,
+        image: imageData,
+        updatedAt: serverTimestamp()
+      });
+    }
         setForm({
           foodName: "", quantity: "", description: "", pickupStartTime: "", pickupEndTime: "",
         });
@@ -128,6 +138,8 @@ export default function BusinessDashboard() {
         setImage(null);
         setImagePreview("");
         setImageData("");
+        setEditIndex(null);
+        setShowForm(false);
 
       } catch (error) {
         console.error("Can't add food listing:", error);
@@ -145,24 +157,23 @@ export default function BusinessDashboard() {
       pickupEndTime: listing.pickupEndTime,
     });
 
+    setImagePreview(listing.image || "");
+    setImageData(listing.image || "");
     setEditIndex(index);
     setErrors({});
+    setShowForm(true);
   }
 
   // Allows the user to remove an existing food listing.
-  function handleRemove(index) {
-    if (window.confirm("Are you sure you want to remove this listing?")) {
-      setListings(listings.filter((_, i) => i !== index));
+  async function handleRemove(index) {
+    const listing = listings[index];
 
-      if (editIndex === index) {
-        setForm({
-          foodName: "",
-          quantity: "",
-          description: "",
-          pickupStartTime: "",
-          pickupEndTime: "",
-        });
-        setEditIndex(null);
+    if (window.confirm("Are you sure you want to remove this listing?")) {
+      try {
+        await deleteDoc(doc(db, "foodListings", listing.id));
+        console.log("Food listing was successfully removed.");
+      } catch (error) {
+        console.error("Error deleting listing: ", error);
       }
     }
   }
@@ -242,7 +253,7 @@ export default function BusinessDashboard() {
                 value = {form.foodName}
                 onChange = {handleChange}
                 aria-invalid = {!!errors.foodName}
-                aria-describeby = "foodName-error"
+                aria-describedby = "foodName-error"
               />
               {errorFor("foodName")}
             </div>
