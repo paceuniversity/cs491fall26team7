@@ -36,11 +36,12 @@ function Login({ setPage }) {
         setPage("admin");
       } else if (userData.role === "business") {
         setPage("business-dashboard");
-      } else {
-        setPage("home");
+      } else if (userData.role === "recipient") {
+        setPage("browse");
       }
+
     } catch (error) {
-      setError(WebTransportError.message);
+      setError(error.message);
     }
   };
 

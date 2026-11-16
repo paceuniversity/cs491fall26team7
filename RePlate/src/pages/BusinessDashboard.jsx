@@ -199,6 +199,9 @@ export default function BusinessDashboard() {
           type = "button"
           onClick = {() => {
             setForm({foodName: "", quantity: "", description: "", pickupStartTime: "", pickupEndTime: "", });
+            
+            setImagePreview("");
+            setImageData("");
             setEditIndex(null);
             setErrors({});
             setShowForm(true);
@@ -320,23 +323,47 @@ export default function BusinessDashboard() {
 
 
       <h2>Current Listings</h2>
-      <ul>
-        {listings.map((listing, index) => (
-          <li key={index}>
-            <strong>{listing.foodName}</strong> - {listing.quantity} -{" "}
-            {listing.description} - Pickup from {listing.pickupStartTime} to{" "}
-            {listing.pickupEndTime}
-            <button type="button" onClick={() => handleEdit(listing, index)}>
-              {" "}
-              Edit{" "}
-            </button>
-            <button type="button" onClick={() => handleRemove(index)}>
-              Remove{" "}
-            </button>
-          </li>
-        ))}
-      </ul>
+      <div className = "food-listing-card-container">
+     
+        {listings.map((foodListing, listingIndex) => (
+        <div className = "food-listing-card" key={foodListing.id}>
+          {foodListing.image && (
+            <img
+              src = {foodListing.image}
+              className = "food-listing-image"
+              alt = {foodListing.foodName} 
+            />
+          )}
+
+          <div className = "food-listing-details">
+
+            <h3 className = "food-listing-details">{foodListing.foodName}</h3>
+
+            <p>Quantity: {foodListing.quantity}</p>
+
+            <p>description: {foodListing.description}</p>
+
+            <p>Pickup Start: {foodListing.pickupStartTime}</p>
+
+            <p>Pickup End: {foodListing.pickupEndTime}</p>
+
+            <div className = "food-listing-buttons">
+              <button 
+                type = "button"
+                onClick = {() => handleEdit(foodListing, listingIndex)}> Edit Listing
+              </button>
+
+              <button
+                type = "button"
+                onClick = {() => handleRemove(listingIndex)}> Delete Listing
+                </button>
+              </div>
+            </div>
+          </div>
+          ))}
+        </div>
     </main>
   );
 }
+
 

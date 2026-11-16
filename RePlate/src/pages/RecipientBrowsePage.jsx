@@ -1,24 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { auth, db } from "../firebase";
+import {collection, query, where, onSnapshot } from "firebase/firestore";
+import {onAuthStateChanged } from "firebase/auth";
 import "./RecipientBrowsePage.css"; 
-
-{/* Sample Food Listings */}
-
-const listings = [
-    {
-        foodName: "Fresh Vegetables",
-        quantity: 20,
-        description: "Fresh assorted vegetables",
-        pickupStartTime: "2026-11-09T12:00",
-        pickupEndTime: "2026-11-09T15:00",
-    },
-    {
-        foodName: "Bread",
-        quantity: 10,
-        description: "Freshly baked bread",
-        pickupStartTime: "2026-11-09T12:00",
-        pickupEndTime: "2026-11-09T15:00",
-    },
-];
 
 export default function RecipientBrowsePage() {
     const [deliveryMode, setDeliveryMode] = useState("pickup");
@@ -26,6 +10,37 @@ export default function RecipientBrowsePage() {
     const [showLocationInput, setShowLocationInput] = useState(false);
     const [newLocation, setNewLocation] = useState("");
     const [searchText, setSearchText] = useState("");
+    const [listings, setListings] = useState ([]);
+
+// Connect to firebase to display food listings 
+
+useEffect(() => {
+    let unsubscribeListings;
+
+    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+        if (!user) {
+            setListings([]);
+            return;
+        }
+
+        const q = query(
+            collection(db, "foodListings"), where("status","==", "available"));
+        
+        unsubscribeListings = onSnapshot(q, (snapshot) => {
+            setListings(
+                snapshot.docs.map((doc) => ({
+                    id: doc.id, ...doc.data()
+                }))
+            );
+        }, (error) => {
+            console.error("Error loading listings:", error);
+        });
+    });
+
+    return () => { unsubscribeAuth();
+        if (unsubscribeListings) unsubscribeListings();
+    };
+}, []);
 
 {/* Nav Bar and Logo */}
     return (
