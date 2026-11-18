@@ -81,6 +81,39 @@ useEffect(() => {
                     <input type ="text" placeholder = "Search RePlate" value = {searchText} onChange = {(e) => setSearchText(e.target.value)}/>
                 </form>  
             </nav>
+
+            <section className = "recipient-food-section">
+                <h2> Available Food</h2>
+
+                <div className = "recipient-food-grid">
+                    {listings .filter((listing) => 
+                    listing.foodName.toLowerCase().includes(searchText.toLowerCase())
+                    || listing.description.toLowerCase().includes(searchText.toLowerCase()))
+                    .map((listing) => (
+                        <div className = "recipient-food-card" key={listing.id}>
+                            {listing.image && (
+                                <img 
+                                src = {listing.image}
+                                alt = {listing.foodName}
+                                className = "recipient-food-image" /> )}
+
+                            <div className = "recipient-food-details">
+                                <h3>{listing.foodName}</h3>
+                                <p>Quantity: {listing.quantity}</p>
+                                <p>{listing.description}</p>
+                                <p>Pickup Start: {listing.pickupStartTime}</p>
+                                <p>Pickup End: {listing.pickupEndTime}</p>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+
+                        {listings.length === 0 && (
+                            <p>Currently no available food.</p>
+                        )}
+            </section>
+
+        
         </main>
     );
 }
