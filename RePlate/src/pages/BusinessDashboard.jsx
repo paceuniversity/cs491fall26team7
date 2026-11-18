@@ -321,9 +321,10 @@ export default function BusinessDashboard() {
       </div>
     )}
 
+      <div className = "current-listings-left">
+        <h2>Current Listings</h2>
 
-      <h2>Current Listings</h2>
-      <div className = "food-listing-card-container">
+        <div className = "food-listing-card-left">
      
         {listings.map((foodListing, listingIndex) => (
         <div className = "food-listing-card" key={foodListing.id}>
@@ -362,6 +363,7 @@ export default function BusinessDashboard() {
           </div>
           ))}
         </div>
+      </div>
     </main>
   );
 }
