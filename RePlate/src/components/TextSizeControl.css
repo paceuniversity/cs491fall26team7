@@ -1,4 +1,31 @@
+/* US12: text size control, using the team's blue/teal colors */
 .text-size-control {
-    display:flex;
-    gap: 8px;
-}
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+  }
+  
+  .text-size-control button {
+    min-width: 2.75rem;
+    min-height: 2.75rem; /* big enough to tap easily */
+    border: 2px solid #0f766e;
+    border-radius: 0.5rem;
+    background: #ffffff;
+    color: #0f766e;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  
+  /* The selected size is filled in */
+  .text-size-control button[aria-pressed="true"] {
+    background: #0f766e;
+    color: #ffffff;
+  }
+  
+  /* Clear outline for keyboard users */
+  .text-size-control button:focus-visible {
+    outline: 3px solid #1d4ed8;
+    outline-offset: 2px;
+  }
