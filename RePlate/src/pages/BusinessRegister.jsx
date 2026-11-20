@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { registerAccount, friendlyAuthError } from "../services/accountService";
+import "./BusinessRegister.css";
 
 function validate(form) {
   const errors = {};
@@ -57,6 +58,7 @@ export default function BusinessRegister() {
       });
       setCreatedAccount(account);
     } catch (err) {
+      console.error("Business sign-up failed:", err.code);
       setErrors({ email: friendlyAuthError(err) });
     } finally {
       setSubmitting(false);
@@ -74,54 +76,68 @@ export default function BusinessRegister() {
 
   if (createdAccount) {
     return (
-      <main>
-        <h1>Account created!</h1>
-        <p role="status">
-          Welcome, {createdAccount.businessName}. Your business account is ready.
-          You can now list surplus food for people in your community.
-        </p>
+      <main className="business-register">
+        <div className="success" role="status">
+          <h1>Account created!</h1>
+          <p>
+            Welcome, {createdAccount.businessName}. Your business account is ready.
+            You can now list surplus food for people in your community.
+          </p>
+        </div>
       </main>
     );
   }
 
   return (
-    <main>
+    <main className="business-register">
       <h1>Create a Business Account</h1>
-      <p>Register your restaurant or grocery store to donate surplus food.</p>
+      <p className="intro">Register your restaurant or grocery store to donate surplus food.</p>
 
       <form onSubmit={handleSubmit} noValidate>
-        <label htmlFor="businessName">Business name</label>
-        <input id="businessName" name="businessName" value={form.businessName} onChange={handleChange}
-          aria-invalid={!!errors.businessName} aria-describedby="businessName-error" />
-        {errorFor("businessName")}
+        <div className="field">
+          <label htmlFor="businessName">Business name</label>
+          <input id="businessName" name="businessName" value={form.businessName} onChange={handleChange}
+            aria-invalid={!!errors.businessName} aria-describedby="businessName-error" />
+          {errorFor("businessName")}
+        </div>
 
-        <label htmlFor="businessType">Business type</label>
-        <select id="businessType" name="businessType" value={form.businessType} onChange={handleChange}>
-          <option value="restaurant">Restaurant</option>
-          <option value="grocery">Grocery store</option>
-        </select>
+        <div className="field">
+          <label htmlFor="businessType">Business type</label>
+          <select id="businessType" name="businessType" value={form.businessType} onChange={handleChange}>
+            <option value="restaurant">Restaurant</option>
+            <option value="grocery">Grocery store</option>
+          </select>
+        </div>
 
-        <label htmlFor="address">Address</label>
-        <input id="address" name="address" value={form.address} onChange={handleChange}
-          aria-invalid={!!errors.address} aria-describedby="address-error" />
-        {errorFor("address")}
+        <div className="field">
+          <label htmlFor="address">Address</label>
+          <input id="address" name="address" value={form.address} onChange={handleChange}
+            aria-invalid={!!errors.address} aria-describedby="address-error" />
+          {errorFor("address")}
+        </div>
 
-        <label htmlFor="phone">Phone</label>
-        <input id="phone" name="phone" type="tel" value={form.phone} onChange={handleChange}
-          aria-invalid={!!errors.phone} aria-describedby="phone-error" />
-        {errorFor("phone")}
+        <div className="field">
+          <label htmlFor="phone">Phone</label>
+          <input id="phone" name="phone" type="tel" value={form.phone} onChange={handleChange}
+            aria-invalid={!!errors.phone} aria-describedby="phone-error" />
+          {errorFor("phone")}
+        </div>
 
-        <label htmlFor="email">Email</label>
-        <input id="email" name="email" type="email" value={form.email} onChange={handleChange}
-          aria-invalid={!!errors.email} aria-describedby="email-error" />
-        {errorFor("email")}
+        <div className="field">
+          <label htmlFor="email">Email</label>
+          <input id="email" name="email" type="email" value={form.email} onChange={handleChange}
+            aria-invalid={!!errors.email} aria-describedby="email-error" />
+          {errorFor("email")}
+        </div>
 
-        <label htmlFor="password">Password</label>
-        <input id="password" name="password" type="password" value={form.password} onChange={handleChange}
-          aria-invalid={!!errors.password} aria-describedby="password-error" />
-        {errorFor("password")}
+        <div className="field">
+          <label htmlFor="password">Password</label>
+          <input id="password" name="password" type="password" value={form.password} onChange={handleChange}
+            aria-invalid={!!errors.password} aria-describedby="password-error" />
+          {errorFor("password")}
+        </div>
 
-        <button type="submit" disabled={submitting}>
+        <button type="submit" className="submit-button" disabled={submitting}>
           {submitting ? "Creating account..." : "Create account"}
         </button>
       </form>
