@@ -1,5 +1,6 @@
 import { signOut } from "firebase/auth";
 import { auth } from "../firebase";
+import TextSizeControl from "../components/TextSizeControl";
 import "./AccountSettings.css";
 
 export default function AccountSettings({ profile, setPage }) {
@@ -31,6 +32,12 @@ export default function AccountSettings({ profile, setPage }) {
 
           <label>Account Type</label>
           <p>{profile?.role || "Not available"}</p>
+        </div>
+
+        {/* US12: adjustable text size */}
+        <div className="account-display">
+          <h2>Display</h2>
+          <TextSizeControl />
         </div>
 
         <button className="account-logout-button" onClick={handleLogout}>
