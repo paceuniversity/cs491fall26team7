@@ -1,7 +1,7 @@
 import { useState } from "react";
 import "./HomePage.css";
 
-export default function HomePage({ setPage }) {
+export default function HomePage({ setPage, profile }) {
   const [deliveryType, setDeliveryType] = useState("delivery");
   const [search, setSearch] = useState("");
 
@@ -53,6 +53,18 @@ export default function HomePage({ setPage }) {
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
+        {/* Account Icon - only visible when logged in */}
+        {profile && (
+          <button
+            type="button"
+            className="profile-icon-button"
+            onClick={() => setPage("account-settings")}
+            aria-label="Account Settings"
+            title="Account Settings"
+          >
+            <i className="bi bi-person-circle"></i>
+          </button>
+        )}
       </header>
 
       {/* HOMEPAGE */}

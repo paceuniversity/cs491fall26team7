@@ -1,0 +1,73 @@
+.account-settings-page {
+  min-height: 100vh;
+  padding: 60px 20px 120px;
+  background: linear-gradient(145deg, #f1f8f6, #dfece9, #eff9f7);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.account-settings-card {
+  width: 100%;
+  max-width: 480px;
+  background: white;
+  border-radius: 24px;
+  padding: 42px;
+  box-shadow: 0 16px 50px rgba(49, 83, 55, 0.09);
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.account-avatar {
+  font-size: 55px;
+  color: #17c59c;
+  margin-bottom: 15px;
+}
+
+.account-settings-card h1 {
+  color: #2d4b37;
+  font-size: 28px;
+  margin-bottom: 10px;
+}
+
+.account-settings-card > p {
+  color: #829084;
+  font-size: 14px;
+}
+
+.account-info {
+  text-align: left;
+  margin-top: 35px;
+}
+
+.account-info label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: #17c59c;
+  margin-bottom: 5px;
+}
+
+.account-info p {
+  background: #fafcf9;
+  padding: 14px;
+  border: 1px solid #dce7d9;
+  border-radius: 10px;
+  color: #283c2d;
+  margin-bottom: 20px;
+}
+
+#root .account-logout-button {
+  width: 100%;
+  padding: 14px;
+  background: #17c59c;
+  color: white;
+  border: none;
+  border-radius: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#root .account-logout-button:hover {
+  background: #0fa983;
+}

@@ -189,3 +189,23 @@
     max-width: 350px;
   }
 }
+#root .profile-icon-button {
+  margin-left: auto;
+  background: #e8f3ef;
+  color: #17c59c;
+  border: none;
+  border-radius: 50%;
+  width: 45px;
+  height: 45px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 25px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+#root .profile-icon-button:hover {
+  background: #d4eee5;
+  transform: scale(1.05);
+}
