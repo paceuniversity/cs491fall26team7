@@ -55,7 +55,7 @@
 }
 
 #root .bottom-nav button:hover {
-  background: #f0f6ed;
+  background: #e7f3f0;
   color: #41694c;
   transform: none;
   box-shadow: none;
@@ -63,12 +63,12 @@
 
 #root .bottom-nav button.active {
   background: #e8f1e4;
-  color: #41694c;
+  color: #17c59c;
   font-weight: 700;
 }
 
 #root .bottom-nav button:focus-visible {
-  outline: 2px solid #4f7957;
+  outline: 2px solid #17c59c;
   outline-offset: 2px;
 }
 

@@ -49,10 +49,6 @@ function App() {
       {/* US12: text size control, shown on every page */}
       <TextSizeControl />
 
-      {page !== "home" && (
-        <button onClick={() => setPage("home")}>Back to Home</button>
-      )}
-
       {page === "home" && <HomePage setPage={setPage} />}
       {page === "login" && <Login setPage={setPage} />}
       {page === "register" && <Register setPage={setPage} />}
