@@ -11,6 +11,7 @@ import AccessibilityPreferences from "./pages/AccessibilityPreferences";
 import RecipientBrowsePage from "./pages/RecipientBrowsePage";
 import { auth, db } from "./firebase";
 import HomePage from "./pages/HomePage";
+import Navbar from "./NavBar";
 import "./App.css";
 import AdminDashboard from "./adminDashboard";
 import AdminRoute from "./adminRoute";
@@ -57,9 +58,14 @@ function App() {
       {page === "register" && <Register setPage={setPage} />}
       {page === "business-dashboard" && <BusinessDashboard />}
       {page === "browse" && <RecipientBrowsePage />}
-      {page === "business" && <BusinessRegister setPage = {setPage} />}
+      {page === "business" && <BusinessRegister setPage={setPage} />}
       {page === "volunteer" && <VolunteerRegister />}
-      {page === "eligibility" && (<EligibilityVerification userId={profile?.uid} role={profile?.role} setPage = {setPage} />
+      {page === "eligibility" && (
+        <EligibilityVerification
+          userId={profile?.uid}
+          role={profile?.role}
+          setPage={setPage}
+        />
       )}
 
       {page === "preferences" && (
@@ -76,40 +82,8 @@ function App() {
         </AdminRoute>
       )}
 
-      {/*Nav Bar */}
-      <nav className="bottom-nav">
-        <button onClick={() => setPage("home")}>
-          <i className="bi bi-house"></i>
-          Home
-        </button>
-
-        <button onClick={() => setPage("business-dashboard")}>
-          <i className="bi bi-basket"></i>
-          Food Listings
-        </button>
-
-        <button onClick={() => setPage("browse")}>
-          <i className="bi bi-search"></i>
-          Browse Food
-        </button>
-
-        <button onClick={() => setPage("eligibility")}>
-          <i className="bi bi-person-check"></i>
-          Eligibility Verification
-        </button>
-
-        <button onClick={() => setPage("preferences")}>
-          <i className="bi bi-universal-access"></i>
-          Accessibility Preferences
-        </button>
-
-        {profile?.role === "volunteer" && (
-          <button onClick={() => setPage("volunteer-deliveries")}>
-            <i className="bi bi-bicycle"></i>
-            Volunteer Deliveries
-          </button>
-        )}
-      </nav>
+      {/* Navigation Bar */}
+      <Navbar page={page} setPage={setPage} profile={profile} />
     </div>
   );
 }
