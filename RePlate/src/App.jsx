@@ -17,6 +17,7 @@ import AdminDashboard from "./adminDashboard";
 import AdminRoute from "./adminRoute";
 import TextSizeControl from "./components/TextSizeControl";
 import VolunteerDeliveries from "./pages/VolunteerDeliveries";
+import AccountSettings from "./pages/AccountSettings";
 
 function App() {
   // Which page is showing: "login", "register", "food", "business", or "volunteer"
@@ -49,11 +50,7 @@ function App() {
       {/* US12: text size control, shown on every page */}
       <TextSizeControl />
 
-      {page !== "home" && (
-        <button onClick={() => setPage("home")}>Back to Home</button>
-      )}
-
-      {page === "home" && <HomePage setPage={setPage} />}
+      {page === "home" && <HomePage setPage={setPage} profile={profile} />}
       {page === "login" && <Login setPage={setPage} />}
       {page === "register" && <Register setPage={setPage} />}
       {page === "business-dashboard" && <BusinessDashboard />}
@@ -66,6 +63,9 @@ function App() {
           role={profile?.role}
           setPage={setPage}
         />
+      )}
+      {page === "account-settings" && profile && (
+        <AccountSettings profile={profile} setPage={setPage} />
       )}
 
       {page === "preferences" && (

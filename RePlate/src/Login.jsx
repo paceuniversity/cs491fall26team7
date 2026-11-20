@@ -39,42 +39,71 @@ function Login({ setPage }) {
       } else if (userData.role === "recipient") {
         setPage("browse");
       }
-
     } catch (error) {
       setError(error.message);
     }
   };
 
   return (
-    <div className="login-container">
-      <h2>Login</h2>
+    <div className="login-page">
+      <div className="login-card">
+        <div className="login-header">
+          <div className="login-icon">♡</div>
 
-      <form onSubmit={handleLogin}>
-        <input
-          className="email-input"
-          type="email"
-          placeholder="Email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
+          <h1>Welcome back!</h1>
 
-        <input
-          className="password-input"
-          type="password"
-          placeholder="Password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-        />
+          <p>We're happy to see you again. Log in to continue with RePlate.</p>
+        </div>
 
-        <button className="submit-button" type="submit">
-          Login
-        </button>
-      </form>
+        <form onSubmit={handleLogin} className="login-form">
+          <div className="login-form-group">
+            <label htmlFor="login-email">Email address</label>
 
-      {error && <p role="alert">{error}</p>}
-      {message && <p>{message}</p>}
+            <input
+              id="login-email"
+              type="email"
+              placeholder="you@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="login-form-group">
+            <label htmlFor="login-password">Password</label>
+
+            <input
+              id="login-password"
+              type="password"
+              placeholder="Enter your password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+          </div>
+
+          {error && (
+            <p className="login-error" role="alert">
+              {error}
+            </p>
+          )}
+
+          <button className="login-button" type="submit">
+            Log in →
+          </button>
+        </form>
+
+        <p className="login-footer">
+          New to RePlate?{" "}
+          <button
+            type="button"
+            className="login-register-link"
+            onClick={() => setPage("register")}
+          >
+            Create an account
+          </button>
+        </p>
+      </div>
     </div>
   );
 }
