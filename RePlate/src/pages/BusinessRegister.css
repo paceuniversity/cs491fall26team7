@@ -1,89 +1,30 @@
-/* US14: Business registration page, styled to match the team's Register/Login forms */
-.business-register {
-    max-width: 400px;
-    margin: 50px auto;
-    padding: 0 16px;
-    text-align: left;
+/* Extras for the business sign-up page. Main styles come from Register.css */
+
+/* Business type dropdown, styled like the inputs */
+.register-form select {
+    width: 100%;
+    padding: 14px 16px;
+    font-size: 14px;
+    background: #fafcf9;
+    color: #2d4b37;
+    border: 1px solid #dce7d9;
+    border-radius: 11px;
+    box-sizing: border-box;
   }
   
-  .business-register h1 {
-    text-align: center;
-    margin-bottom: 0.5rem;
+  .register-form select:focus {
+    border-color: #9dc1b8;
+    background: #ffffff;
+    box-shadow: 0 0 0 4px rgba(109, 151, 115, 0.12);
   }
   
-  .business-register .intro {
-    text-align: center;
-    color: #555;
-    margin-bottom: 1.5rem;
+  /* Red border and message when a field has an error */
+  .register-form input[aria-invalid="true"] {
+    border-color: #b94b47;
   }
   
-  .business-register form {
-    display: flex;
-    flex-direction: column;
-    gap: 15px;
-  }
-  
-  .business-register .field {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  
-  .business-register label {
-    font-weight: 600;
-  }
-  
-  .business-register input,
-  .business-register select {
-    padding: 12px;
-    font-size: 1rem; /* rem so the text size control (US12) still works */
-    border: 1px solid #ccc;
-    border-radius: 8px;
-    background: #fff;
-    color: #222;
-  }
-  
-  /* Clear outline for keyboard users */
-  .business-register input:focus-visible,
-  .business-register select:focus-visible {
-    outline: 3px solid #4a7c59;
-    outline-offset: 2px;
-  }
-  
-  /* Red border when a field has an error */
-  .business-register input[aria-invalid="true"] {
-    border-color: #b42318;
-  }
-  
-  .business-register .error {
-    color: #b42318;
-    font-size: 0.875rem;
+  .field-error {
+    color: #b94b47;
+    font-size: 12px;
     margin: 0;
-  }
-  
-  .business-register .submit-button {
-    background-color: #4a7c59;
-    color: white;
-    padding: 12px;
-    font-size: 1rem;
-    border: none;
-    border-radius: 8px;
-    cursor: pointer;
-  }
-  
-  .business-register .submit-button:hover {
-    background-color: #3d6649;
-  }
-  
-  .business-register .submit-button:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-  
-  /* "Account created!" message */
-  .business-register .success {
-    background: #eaf3ec;
-    border: 1px solid #4a7c59;
-    border-radius: 8px;
-    padding: 16px;
   }
