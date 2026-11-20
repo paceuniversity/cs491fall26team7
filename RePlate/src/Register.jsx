@@ -12,15 +12,15 @@ function Register({ setPage }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
-  const [verificationCode, setVerificationCode] = useState("");
   const [dateOfBirth, setDateOfBirth] = useState("");
+  const [error, setError] = useState("");
+  const [verificationCode, setVerificationCode] = useState("");
+  const [loading, setLoading] = useState(false);
 
   const handleRegister = async (e) => {
     e.preventDefault();
     setError("");
-    setMessage("");
+    setLoading(true);
 
     try {
       const userCredential = await createUserWithEmailAndPassword(
@@ -33,9 +33,9 @@ function Register({ setPage }) {
       const code = generateVerificationCode();
 
       await setDoc(doc(db, "users", user.uid), {
-        name: name,
-        email: email,
-        dateOfBirth: dateOfBirth,
+        name: name.trim(),
+        email: user.email,
+        dateOfBirth,
         role: "recipient",
         verificationCode: code,
         eligibilityStatus: "pending",
@@ -43,75 +43,133 @@ function Register({ setPage }) {
       });
 
       setVerificationCode(code);
-      setMessage("Account created successfully!");
-
-      setTimeout(() => {
-        setPage("eligibility");
-      }, 1000);
-
     } catch (error) {
       setError(error.message);
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <div className="login-container">
-      <h2>Create Recipient Account</h2>
+    <div className="register-page">
+      <div className="register-card">
+        {!verificationCode ? (
+          <>
+            <div className="register-header">
+              <div className="register-icon">♡</div>
 
-      <form onSubmit={handleRegister}>
-        <input
-          type="text"
-          placeholder="Full Name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          required
-        />
+              <h1>Join our community</h1>
 
-        <input
-          type="date"
-          id="dateOfBirth"
-          value={dateOfBirth}
-          onChange={(e) => setDateOfBirth(e.target.value)}
-          max={new Date().toLocaleDateString("en-CA")}
-          required
-        />
+              <p>Create your account and get connected to food assistance.</p>
+            </div>
 
-        <input
-          type="email"
-          placeholder="Email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
+            <form onSubmit={handleRegister} className="register-form">
+              <div className="form-group">
+                <label htmlFor="fullName">Full name</label>
+                <input
+                  id="fullName"
+                  type="text"
+                  placeholder="Enter your full name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                />
+              </div>
 
-        <input
-          type="password"
-          placeholder="Password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          minLength={6}
-          required
-        />
+              <div className="form-group">
+                <label htmlFor="dateOfBirth">Date of birth</label>
+                <input
+                  id="dateOfBirth"
+                  type="date"
+                  value={dateOfBirth}
+                  onChange={(e) => setDateOfBirth(e.target.value)}
+                  max={new Date().toLocaleDateString("en-CA")}
+                  required
+                />
+              </div>
 
-        <button type="submit">Create Account</button>
-      </form>
+              <div className="form-group">
+                <label htmlFor="email">Email address</label>
+                <input
+                  id="email"
+                  type="email"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+              </div>
 
-      {error && <p role="alert">{error}</p>}
-      {message && <p>{message}</p>}
+              <div className="form-group">
+                <label htmlFor="password">Password</label>
+                <input
+                  id="password"
+                  type="password"
+                  placeholder="At least 6 characters"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  minLength={6}
+                  required
+                />
+                <span className="input-hint">Use at least 6 characters.</span>
+              </div>
 
-      {verificationCode && (
-        <div className="verification-container">
-          <h3>Registration Successful!</h3>
+              {error && (
+                <p className="register-error" role="alert">
+                  {error}
+                </p>
+              )}
 
-          <p>Your unique verification code is:</p>
+              <button
+                type="submit"
+                className="register-button"
+                disabled={loading}
+              >
+                {loading ? "Creating account..." : "Create my account →"}
+              </button>
+            </form>
 
-          <h2>{verificationCode}</h2>
+            <p className="register-footer">
+              Already have an account?{" "}
+              <button
+                type="button"
+                className="register-login-link"
+                onClick={() => setPage?.("login")}
+              >
+                Log in
+              </button>
+            </p>
+          </>
+        ) : (
+          <div className="register-success">
+            <div className="success-icon">✓</div>
 
-          <p>
-            Save this code. You will need it to complete your eligibility form.
-          </p>
-        </div>
-      )}
+            <h2>You're all signed up!</h2>
+
+            <p>
+              Welcome to RePlate! Your account has been created successfully.
+            </p>
+
+            <div className="verification-box">
+              <span>Your verification code</span>
+              <h2>{verificationCode}</h2>
+            </div>
+
+            <p className="verification-note">
+              Save this code. You'll need it to complete your eligibility
+              verification.
+            </p>
+
+            <button
+              type="button"
+              className="register-button"
+              onClick={() => setPage?.("eligibility")}
+            >
+              Continue to verification →
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
