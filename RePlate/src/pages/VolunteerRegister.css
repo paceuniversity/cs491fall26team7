@@ -1,0 +1,87 @@
+/* US18: Volunteer registration page, styled to match the team's Register/Login forms */
+.volunteer-register {
+    max-width: 400px;
+    margin: 50px auto;
+    padding: 0 16px;
+    text-align: left;
+  }
+  
+  .volunteer-register h1 {
+    text-align: center;
+    margin-bottom: 0.5rem;
+  }
+  
+  .volunteer-register .intro {
+    text-align: center;
+    color: #555;
+    margin-bottom: 1.5rem;
+  }
+  
+  .volunteer-register form {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+  }
+  
+  .volunteer-register .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  
+  .volunteer-register label {
+    font-weight: 600;
+  }
+  
+  .volunteer-register input {
+    padding: 12px;
+    font-size: 1rem; /* rem so the text size control (US12) still works */
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    background: #fff;
+    color: #222;
+  }
+  
+  /* Clear outline for keyboard users */
+  .volunteer-register input:focus-visible {
+    outline: 3px solid #4a7c59;
+    outline-offset: 2px;
+  }
+  
+  /* Red border when a field has an error */
+  .volunteer-register input[aria-invalid="true"] {
+    border-color: #b42318;
+  }
+  
+  .volunteer-register .error {
+    color: #b42318;
+    font-size: 0.875rem;
+    margin: 0;
+  }
+  
+  .volunteer-register .submit-button {
+    background-color: #4a7c59;
+    color: white;
+    padding: 12px;
+    font-size: 1rem;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  
+  .volunteer-register .submit-button:hover {
+    background-color: #3d6649;
+  }
+  
+  .volunteer-register .submit-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+  
+  /* "Thank you for signing up!" message */
+  .volunteer-register .success {
+    background: #eaf3ec;
+    border: 1px solid #4a7c59;
+    border-radius: 8px;
+    padding: 16px;
+  }
