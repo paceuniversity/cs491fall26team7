@@ -4,7 +4,7 @@ import {
   getAccessibilityPreferences,
   saveAccessibilityPreferences,
 } from "../services/accessibilityService";
-import "./AccessibilityPreferences.css";
+import "../Styles/AccessibilityPreferences.css";
 
 const ACCESSIBILITY_OPTIONS = [
   {

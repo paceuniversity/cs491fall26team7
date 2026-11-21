@@ -1,7 +1,11 @@
 import { doc, serverTimestamp, setDoc } from "firebase/firestore";
-import { db } from "../firebase";
+import { db } from "./firebase";
 
-const ALLOWED_STATUSES = new Set(["verified", "pending-review", "not-eligible"]);
+const ALLOWED_STATUSES = new Set([
+  "verified",
+  "pending-review",
+  "not-eligible",
+]);
 const ALLOWED_TYPES = new Set(["low-income", "disability"]);
 
 export async function saveEligibilityResult(userId, result) {

@@ -1,5 +1,5 @@
 import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
-import { db } from "../firebase";
+import { db } from "./firebase";
 import {
   DEFAULT_ACCESSIBILITY_PREFERENCES,
   normalizeAccessibilityPreferences,

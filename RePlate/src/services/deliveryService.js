@@ -7,7 +7,7 @@ import {
   serverTimestamp,
   where,
 } from "firebase/firestore";
-import { db } from "../firebase";
+import { db } from "./firebase";
 import {
   DELIVERY_STATUS,
   isDeliveryNearVolunteer,

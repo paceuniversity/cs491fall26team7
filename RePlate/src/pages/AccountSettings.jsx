@@ -1,6 +1,6 @@
 import { signOut } from "firebase/auth";
-import { auth } from "../firebase";
-import "./AccountSettings.css";
+import { auth } from "../services/firebase";
+import "../Styles/AccountSettings.css";
 
 export default function AccountSettings({ profile, setPage }) {
   const handleLogout = async () => {

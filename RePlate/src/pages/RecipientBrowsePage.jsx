@@ -1,121 +1,152 @@
 import { useState, useEffect } from "react";
-import { auth, db } from "../firebase";
-import {collection, query, where, onSnapshot } from "firebase/firestore";
-import {onAuthStateChanged } from "firebase/auth";
-import "./RecipientBrowsePage.css"; 
+import { auth, db } from "../services/firebase";
+import { collection, query, where, onSnapshot } from "firebase/firestore";
+import { onAuthStateChanged } from "firebase/auth";
+import "../Styles/RecipientBrowsePage.css";
 
 export default function RecipientBrowsePage() {
-    const [deliveryMode, setDeliveryMode] = useState("pickup");
-    const [location, setLocation] = useState("");
-    const [showLocationInput, setShowLocationInput] = useState(false);
-    const [newLocation, setNewLocation] = useState("");
-    const [searchText, setSearchText] = useState("");
-    const [listings, setListings] = useState ([]);
+  const [deliveryMode, setDeliveryMode] = useState("pickup");
+  const [location, setLocation] = useState("");
+  const [showLocationInput, setShowLocationInput] = useState(false);
+  const [newLocation, setNewLocation] = useState("");
+  const [searchText, setSearchText] = useState("");
+  const [listings, setListings] = useState([]);
 
-// Connect to firebase to display food listings 
+  // Connect to firebase to display food listings
 
-useEffect(() => {
+  useEffect(() => {
     let unsubscribeListings;
 
     const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
-        if (!user) {
-            setListings([]);
-            return;
-        }
+      if (!user) {
+        setListings([]);
+        return;
+      }
 
-        const q = query(
-            collection(db, "foodListings"), where("status","==", "available"));
-        
-        unsubscribeListings = onSnapshot(q, (snapshot) => {
-            setListings(
-                snapshot.docs.map((doc) => ({
-                    id: doc.id, ...doc.data()
-                }))
-            );
-        }, (error) => {
-            console.error("Error loading listings:", error);
-        });
+      const q = query(
+        collection(db, "foodListings"),
+        where("status", "==", "available"),
+      );
+
+      unsubscribeListings = onSnapshot(
+        q,
+        (snapshot) => {
+          setListings(
+            snapshot.docs.map((doc) => ({
+              id: doc.id,
+              ...doc.data(),
+            })),
+          );
+        },
+        (error) => {
+          console.error("Error loading listings:", error);
+        },
+      );
     });
 
-    return () => { unsubscribeAuth();
-        if (unsubscribeListings) unsubscribeListings();
+    return () => {
+      unsubscribeAuth();
+      if (unsubscribeListings) unsubscribeListings();
     };
-}, []);
+  }, []);
 
-{/* Nav Bar and Logo */}
-    return (
-        <main className="recipient-browse-page">
-            <nav className="recipient-navbar">
-                <div className="replate-logo"> <span>Re</span><span>Plate</span> </div>
+  {
+    /* Nav Bar and Logo */
+  }
+  return (
+    <main className="recipient-browse-page">
+      <nav className="recipient-navbar">
+        <div className="replate-logo">
+          {" "}
+          <span>Re</span>
+          <span>Plate</span>{" "}
+        </div>
 
-{/* Delivery/Pickup toggle */}
-                <div className = "delivery-toggle">
-                    <button
-                        type="button"
-                        className = {deliveryMode === "delivery" ? "activated" : " "}
-                        onClick={() => setDeliveryMode("delivery")}> Delivery
-                    </button>
+        {/* Delivery/Pickup toggle */}
+        <div className="delivery-toggle">
+          <button
+            type="button"
+            className={deliveryMode === "delivery" ? "activated" : " "}
+            onClick={() => setDeliveryMode("delivery")}
+          >
+            {" "}
+            Delivery
+          </button>
 
-                    <button
-                        type="button"
-                        className = {deliveryMode === "pickup" ? "activated" : " "}
-                        onClick = {() => setDeliveryMode("pickup")}> Pickup
-                    </button>
+          <button
+            type="button"
+            className={deliveryMode === "pickup" ? "activated" : " "}
+            onClick={() => setDeliveryMode("pickup")}
+          >
+            {" "}
+            Pickup
+          </button>
+        </div>
+
+        {/* Set Location button */}
+        <button
+          type="button"
+          className="location-button"
+          onClick={() => setShowLocationInput(!showLocationInput)}
+        >
+          <i className="bi bi-geo-alt-fill"></i> Set Location
+        </button>
+
+        {/* Search Bar */}
+        <form
+          className="search-bar"
+          onSubmit={(e) => {
+            e.preventDefault();
+            console.log("Searching for:", searchText);
+          }}
+        >
+          <i className="bi bi-search"></i>
+          <input
+            type="text"
+            placeholder="Search RePlate"
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+          />
+        </form>
+      </nav>
+
+      <section className="recipient-food-section">
+        <h2> Available Food</h2>
+
+        <div className="recipient-food-grid">
+          {listings
+            .filter(
+              (listing) =>
+                listing.foodName
+                  .toLowerCase()
+                  .includes(searchText.toLowerCase()) ||
+                listing.description
+                  .toLowerCase()
+                  .includes(searchText.toLowerCase()),
+            )
+            .map((listing) => (
+              <div className="recipient-food-card" key={listing.id}>
+                {listing.image && (
+                  <img
+                    src={listing.image}
+                    alt={listing.foodName}
+                    className="recipient-food-image"
+                  />
+                )}
+
+                <div className="recipient-food-details">
+                  <h3>{listing.foodName}</h3>
+                  <p>Quantity: {listing.quantity}</p>
+                  <p>{listing.description}</p>
+                  <p>Pickup Start: {listing.pickupStartTime}</p>
+                  <p>Pickup End: {listing.pickupEndTime}</p>
                 </div>
+              </div>
+            ))}
+        </div>
 
-{/* Set Location button */}
-                    <button
-                        type = "button"
-                        className = "location-button"
-                        onClick = {() => setShowLocationInput(!showLocationInput)}>
-                        
-                        <i className="bi bi-geo-alt-fill"></i> Set Location
-                    </button>
-
-{/* Search Bar */}
-                <form className = "search-bar" onSubmit = {(e) => {
-                    e.preventDefault();
-                    console.log("Searching for:", searchText);
-                }}>
-                    <i className= "bi bi-search"></i>
-                    <input type ="text" placeholder = "Search RePlate" value = {searchText} onChange = {(e) => setSearchText(e.target.value)}/>
-                </form>  
-            </nav>
-
-            <section className = "recipient-food-section">
-                <h2> Available Food</h2>
-
-                <div className = "recipient-food-grid">
-                    {listings .filter((listing) => 
-                    listing.foodName.toLowerCase().includes(searchText.toLowerCase())
-                    || listing.description.toLowerCase().includes(searchText.toLowerCase()))
-                    .map((listing) => (
-                        <div className = "recipient-food-card" key={listing.id}>
-                            {listing.image && (
-                                <img 
-                                src = {listing.image}
-                                alt = {listing.foodName}
-                                className = "recipient-food-image" /> )}
-
-                            <div className = "recipient-food-details">
-                                <h3>{listing.foodName}</h3>
-                                <p>Quantity: {listing.quantity}</p>
-                                <p>{listing.description}</p>
-                                <p>Pickup Start: {listing.pickupStartTime}</p>
-                                <p>Pickup End: {listing.pickupEndTime}</p>
-                            </div>
-                        </div>
-                    ))}
-                </div>
-
-                        {listings.length === 0 && (
-                            <p>Currently no available food.</p>
-                        )}
-            </section>
-
-        
-        </main>
-    );
+        {listings.length === 0 && <p>Currently no available food.</p>}
+      </section>
+    </main>
+  );
 }
-
-
