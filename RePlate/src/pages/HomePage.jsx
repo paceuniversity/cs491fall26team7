@@ -14,14 +14,54 @@ export default function HomePage({ setPage, profile }) {
           Re<span>Plate</span>
         </div>
 
-        {/* Account Icon - only visible when logged in */}
+        {/* Delivery / Pickup */}
+        <div className="delivery-toggle">
+          <button
+            type="button"
+            className={deliveryType === "delivery" ? "activated" : ""}
+            onClick={() => setDeliveryType("delivery")}
+          >
+            Delivery
+          </button>
+
+          <button
+            type="button"
+            className={deliveryType === "pickup" ? "activated" : ""}
+            onClick={() => setDeliveryType("pickup")}
+          >
+            Pickup
+          </button>
+        </div>
+
+        {/* Location */}
+        <button
+          type="button"
+          className="location-button"
+          onClick={() => alert("Location selection coming soon!")}
+        >
+          <i className="bi bi-geo-alt"></i>
+          Set Location
+        </button>
+
+        {/* Search */}
+        <div className="search-bar">
+          <i className="bi bi-search"></i>
+          <input
+            type="text"
+            placeholder="Search for food..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+
+        {/* ACCOUNT ICON */}
         {profile && (
           <button
             type="button"
             className="profile-icon-button"
             onClick={() => setPage("account-settings")}
-            aria-label="Account Settings"
             title="Account Settings"
+            aria-label="Account Settings"
           >
             <i className="bi bi-person-circle"></i>
           </button>
