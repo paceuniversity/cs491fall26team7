@@ -14,45 +14,6 @@ export default function HomePage({ setPage, profile }) {
           Re<span>Plate</span>
         </div>
 
-        {/* Delivery / Pickup Toggle */}
-        <div className="delivery-toggle">
-          <button
-            type="button"
-            className={deliveryType === "delivery" ? "activated" : ""}
-            onClick={() => setDeliveryType("delivery")}
-          >
-            Delivery
-          </button>
-
-          <button
-            type="button"
-            className={deliveryType === "pickup" ? "activated" : ""}
-            onClick={() => setDeliveryType("pickup")}
-          >
-            Pickup
-          </button>
-        </div>
-
-        {/* Set Location */}
-        <button
-          type="button"
-          className="location-button"
-          onClick={() => alert("Location selection coming soon!")}
-        >
-          <i className="bi bi-geo-alt"></i>
-          Set Location
-        </button>
-
-        {/* Search Bar */}
-        <div className="search-bar">
-          <i className="bi bi-search"></i>
-          <input
-            type="text"
-            placeholder="Search for food..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
         {/* Account Icon - only visible when logged in */}
         {profile && (
           <button

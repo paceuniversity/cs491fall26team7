@@ -15,9 +15,11 @@ import Navbar from "./NavBar";
 import "./App.css";
 import AdminDashboard from "./adminDashboard";
 import AdminRoute from "./adminRoute";
-import TextSizeControl from "./components/TextSizeControl";
 import VolunteerDeliveries from "./pages/VolunteerDeliveries";
 import AccountSettings from "./pages/AccountSettings";
+
+// US12: apply the user's saved text size as soon as the app starts
+
 
 function App() {
   // Which page is showing: "login", "register", "food", "business", or "volunteer"
@@ -47,16 +49,13 @@ function App() {
   //back Button functionality
   return (
     <div>
-      {/* US12: text size control, shown on every page */}
-      <TextSizeControl />
-
       {page === "home" && <HomePage setPage={setPage} profile={profile} />}
       {page === "login" && <Login setPage={setPage} />}
       {page === "register" && <Register setPage={setPage} />}
       {page === "business-dashboard" && <BusinessDashboard />}
       {page === "browse" && <RecipientBrowsePage />}
       {page === "business" && <BusinessRegister setPage={setPage} />}
-      {page === "volunteer" && <VolunteerRegister />}
+      {page === "volunteer" && <VolunteerRegister setPage={setPage} />}
       {page === "eligibility" && (
         <EligibilityVerification
           userId={profile?.uid}
