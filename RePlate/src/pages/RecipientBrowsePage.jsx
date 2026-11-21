@@ -4,6 +4,19 @@ import {collection, query, where, onSnapshot } from "firebase/firestore";
 import {onAuthStateChanged } from "firebase/auth";
 import "./RecipientBrowsePage.css"; 
 
+function formatPickupTime(dataTime) {
+    if(!dataTime) return "Not specified";
+
+    return new Date(dataTime).toLocaleString("en-US", {
+        weekday: "long",
+        month: "long",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit"
+    });
+}
+ 
+
 export default function RecipientBrowsePage() {
     const [deliveryMode, setDeliveryMode] = useState("pickup");
     const [location, setLocation] = useState("");
@@ -11,6 +24,8 @@ export default function RecipientBrowsePage() {
     const [newLocation, setNewLocation] = useState("");
     const [searchText, setSearchText] = useState("");
     const [listings, setListings] = useState ([]);
+    const [selectedListing, setSelectedListing] = useState(null);
+    const [requestMethod, setRequestMethod] = useState("pickup");
 
 // Connect to firebase to display food listings 
 
@@ -83,7 +98,7 @@ useEffect(() => {
             </nav>
 
             <section className = "recipient-food-section">
-                <h2> Available Food</h2>
+                <h2 className = "food-section-title">Available Food Donations</h2>
 
                 <div className = "recipient-food-grid">
                     {listings .filter((listing) => 
@@ -101,8 +116,16 @@ useEffect(() => {
                                 <h3>{listing.foodName}</h3>
                                 <p>Quantity: {listing.quantity}</p>
                                 <p>{listing.description}</p>
-                                <p>Pickup Start: {listing.pickupStartTime}</p>
-                                <p>Pickup End: {listing.pickupEndTime}</p>
+                                <p>Pickup Start: {formatPickupTime(listing.pickupStartTime)}</p>
+                                <p>Pickup End: {formatPickupTime(listing.pickupEndTime)}</p>
+                                <button
+                                type = "button"
+                                className = "request-food-button"
+                                onClick = {() => {
+                                    setSelctedLisiting(listing);
+                                    setRequestedMethofd("pickup");
+                                }} > Request Food
+                                </button>
                             </div>
                         </div>
                     ))}
