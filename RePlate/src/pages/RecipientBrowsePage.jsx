@@ -118,6 +118,14 @@ useEffect(() => {
                                 <p>{listing.description}</p>
                                 <p>Pickup Start: {formatPickupTime(listing.pickupStartTime)}</p>
                                 <p>Pickup End: {formatPickupTime(listing.pickupEndTime)}</p>
+                                <button
+                                type = "button"
+                                className = "request-food-button"
+                                onClick = {() => {
+                                    setSelctedLisiting(listing);
+                                    setRequestedMethofd("pickup");
+                                }} > Request Food
+                                </button>
                             </div>
                         </div>
                     ))}

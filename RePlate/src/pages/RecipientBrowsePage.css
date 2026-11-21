@@ -121,11 +121,16 @@
 }
 
 .recipient-food-card {
-    width: 280px;
+    width: 400px;
     background: whitesmoke;
     border-radius: 15px;
     overflow: hidden;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    transition: all 1s ease; 
+}
+
+.recipient-food-card:hover {
+    box-shadow: 0 4px 10px #12ad89;
 }
 
 .recipient-food-image {
@@ -135,7 +140,8 @@
 }
 
 .recipient-food-details {
-    padding: 15px;
+    font-weight: 400px;
+    padding: 20px;
 }
 
 .recipeint-food-details h3 {
@@ -168,4 +174,29 @@
 .recipient-browse-page {
     min-height: 100vh;
     background: white;
+}
+
+/*Request Food button */
+
+.request-food-button {
+    width: 100%;
+    padding: 12px;
+    margin-top: 12px;
+    background: #0f766e;
+    color: white;
+    border: none;
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.request-food-button:hover {
+    background: #12ad89;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 15px #0f766e;
+}
+
+.request-food-button {
+    transition: all 0.3 ease;
 }
