@@ -107,7 +107,8 @@
 /*Food Lisings */
 
 .recipient-food-section {
-    padding: 30px;
+    padding: 0;
+
 }
 
 .recipient-food-grid {
@@ -130,7 +131,7 @@
     object-fit: cover;
 }
 
-.recipient-dood-details {
+.recipient-food-details {
     padding: 15px;
 }
 
@@ -144,4 +145,19 @@
     font-size: 15px;
     color: black;
     margin-bottom: 8px;
+}
+
+/*Food Listing Title */
+
+.food-section-title {
+    background: linear-gradient(145deg, #f1f8f6 0%, #e8f3ef 35%, #aedad0 70%, #17c59c 100%);
+    color: #17c59c;
+    padding: 65px 35px;
+    border-radius: 0;
+    font-size: 40px;
+    font-weight: 700;
+    margin: 0;
+    letter-spacing: -0.5px;
+    width: 100%;
+    box-sizing: boarder-box;
 }

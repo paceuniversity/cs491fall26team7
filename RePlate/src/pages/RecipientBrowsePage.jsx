@@ -83,7 +83,7 @@ useEffect(() => {
             </nav>
 
             <section className = "recipient-food-section">
-                <h2> Available Food</h2>
+                <h2 className = "food-section-title">Available Food Donations</h2>
 
                 <div className = "recipient-food-grid">
                     {listings .filter((listing) => 
