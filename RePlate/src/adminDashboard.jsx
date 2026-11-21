@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { collection, getDocs } from "firebase/firestore";
 import { db } from "./firebase";
+import VolunteerApproval from "./pages/VolunteerApproval";
 
 function AdminDashboard() {
   const [users, setUsers] = useState([]);
@@ -27,6 +28,9 @@ function AdminDashboard() {
   return (
     <div className="admin-dashboard">
       <h1>RePlate Admin Dashboard</h1>
+
+      {/* US24: approve or reject pending volunteers */}
+      <VolunteerApproval />
 
       <h2>User Accounts</h2>
 
