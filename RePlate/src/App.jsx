@@ -15,12 +15,11 @@ import Navbar from "./NavBar";
 import "./App.css";
 import AdminDashboard from "./adminDashboard";
 import AdminRoute from "./adminRoute";
-import { applyTextSize, loadSavedSize } from "./components/textSize";
 import VolunteerDeliveries from "./pages/VolunteerDeliveries";
 import AccountSettings from "./pages/AccountSettings";
 
 // US12: apply the user's saved text size as soon as the app starts
-applyTextSize(loadSavedSize());
+
 
 function App() {
   // Which page is showing: "login", "register", "food", "business", or "volunteer"
