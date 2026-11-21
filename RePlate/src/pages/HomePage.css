@@ -209,3 +209,36 @@
   background: #d4eee5;
   transform: scale(1.05);
 }
+
+/* ACCOUNT ICON */
+
+#root .profile-icon-button {
+  margin-left: auto;
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  background: #e8f3ef;
+  color: #17c59c;
+
+  border: none;
+  border-radius: 50%;
+
+  font-size: 26px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+#root .profile-icon-button:hover {
+  background: #d4eee5;
+  transform: scale(1.05);
+}
+
+#root .profile-icon-button:focus-visible {
+  outline: 3px solid #17c59c;
+  outline-offset: 3px;
+}

@@ -20,7 +20,6 @@ import AccountSettings from "./pages/AccountSettings";
 
 // US12: apply the user's saved text size as soon as the app starts
 
-
 function App() {
   // Which page is showing: "login", "register", "food", "business", or "volunteer"
   const [page, setPage] = useState("home");
