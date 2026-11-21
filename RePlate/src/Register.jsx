@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { createUserWithEmailAndPassword } from "firebase/auth";
 import { doc, setDoc, serverTimestamp } from "firebase/firestore";
-import { auth, db } from "../services/firebase";
-import "../Styles/Register.css";
+import { auth, db } from "./firebase";
+import "./Register.css";
 
 function generateVerificationCode() {
   return "RPL-" + crypto.randomUUID().slice(0, 8).toUpperCase();

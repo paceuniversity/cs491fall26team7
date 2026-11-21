@@ -1,5 +1,5 @@
 import React from "react";
-import "../Styles/NavBar.css";
+import "./NavBar.css";
 
 function Navbar({ page, setPage, profile }) {
   return (

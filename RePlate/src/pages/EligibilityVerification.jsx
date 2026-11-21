@@ -5,7 +5,7 @@ import {
 } from "../domain/eligibility";
 import { saveEligibilityResult } from "../services/eligibilityService";
 import { doc, getDoc } from "firebase/firestore";
-import { db } from "../services/firebase";
+import { db } from "../firebase";
 
 const EMPTY_FORM = {
   verificationCode: "",
@@ -74,6 +74,7 @@ export default function EligibilityVerification({ userId, role, setPage }) {
       setTimeout(() => {
         setPage("browse");
       }, 2000);
+      
     } catch (error) {
       console.error("Eligibility verification error:", error);
 

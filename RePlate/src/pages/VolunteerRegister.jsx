@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { registerAccount, friendlyAuthError } from "../services/accountService";
-import "../Styles/VolunteerRegister.css";
+import "./VolunteerRegister.css";
 
 function validate(form) {
   const errors = {};
@@ -80,9 +80,9 @@ export default function VolunteerRegister() {
         <div className="success" role="status">
           <h1>Thank you for signing up!</h1>
           <p>
-            Welcome, {createdAccount.name}. Your volunteer account was created
-            and is waiting for approval. Once an administrator approves it,
-            you'll be able to accept delivery requests.
+            Welcome, {createdAccount.name}. Your volunteer account was created and is
+            waiting for approval. Once an administrator approves it, you'll be able to
+            accept delivery requests.
           </p>
         </div>
       </main>
@@ -92,78 +92,41 @@ export default function VolunteerRegister() {
   return (
     <main className="volunteer-register">
       <h1>Become a Volunteer</h1>
-      <p className="intro">
-        Sign up to help deliver food to people in your community.
-      </p>
+      <p className="intro">Sign up to help deliver food to people in your community.</p>
 
       <form onSubmit={handleSubmit} noValidate>
         <div className="field">
           <label htmlFor="fullName">Full name</label>
-          <input
-            id="fullName"
-            name="fullName"
-            value={form.fullName}
-            onChange={handleChange}
-            aria-invalid={!!errors.fullName}
-            aria-describedby="fullName-error"
-          />
+          <input id="fullName" name="fullName" value={form.fullName} onChange={handleChange}
+            aria-invalid={!!errors.fullName} aria-describedby="fullName-error" />
           {errorFor("fullName")}
         </div>
 
         <div className="field">
           <label htmlFor="email">Email</label>
-          <input
-            id="email"
-            name="email"
-            type="email"
-            value={form.email}
-            onChange={handleChange}
-            aria-invalid={!!errors.email}
-            aria-describedby="email-error"
-          />
+          <input id="email" name="email" type="email" value={form.email} onChange={handleChange}
+            aria-invalid={!!errors.email} aria-describedby="email-error" />
           {errorFor("email")}
         </div>
 
         <div className="field">
           <label htmlFor="phone">Phone</label>
-          <input
-            id="phone"
-            name="phone"
-            type="tel"
-            value={form.phone}
-            onChange={handleChange}
-            aria-invalid={!!errors.phone}
-            aria-describedby="phone-error"
-          />
+          <input id="phone" name="phone" type="tel" value={form.phone} onChange={handleChange}
+            aria-invalid={!!errors.phone} aria-describedby="phone-error" />
           {errorFor("phone")}
         </div>
 
         <div className="field">
-          <label htmlFor="area">
-            Area you can deliver in (neighborhood or ZIP code)
-          </label>
-          <input
-            id="area"
-            name="area"
-            value={form.area}
-            onChange={handleChange}
-            aria-invalid={!!errors.area}
-            aria-describedby="area-error"
-          />
+          <label htmlFor="area">Area you can deliver in (neighborhood or ZIP code)</label>
+          <input id="area" name="area" value={form.area} onChange={handleChange}
+            aria-invalid={!!errors.area} aria-describedby="area-error" />
           {errorFor("area")}
         </div>
 
         <div className="field">
           <label htmlFor="password">Password</label>
-          <input
-            id="password"
-            name="password"
-            type="password"
-            value={form.password}
-            onChange={handleChange}
-            aria-invalid={!!errors.password}
-            aria-describedby="password-error"
-          />
+          <input id="password" name="password" type="password" value={form.password} onChange={handleChange}
+            aria-invalid={!!errors.password} aria-describedby="password-error" />
           {errorFor("password")}
         </div>
 

@@ -1,5 +1,5 @@
 import { collection, addDoc, serverTimestamp } from "firebase/firestore";
-import { db } from "../services/firebase";
+import { db } from "./firebase";
 
 export async function createNotification(recipientId, requestId, status) {
   const messages = {

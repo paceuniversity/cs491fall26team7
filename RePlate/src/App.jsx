@@ -1,23 +1,23 @@
 import { useEffect, useState } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
-import Register from "./pages/Register.jsx";
-import Login from "./pages/Login.jsx";
+import Register from "./register.jsx";
+import Login from "./Login";
 import BusinessDashboard from "./pages/BusinessDashboard.jsx";
-import BusinessRegister from "./pages/BusinessRegister.jsx";
-import VolunteerRegister from "./pages/VolunteerRegister.jsx";
-import EligibilityVerification from "./pages/EligibilityVerification.jsx";
-import AccessibilityPreferences from "./pages/AccessibilityPreferences.jsx";
-import RecipientBrowsePage from "./pages/RecipientBrowsePage.jsx";
-import { auth, db } from "./services/firebase.js";
-import HomePage from "./pages/HomePage.jsx";
-import Navbar from "./components/NavBar.jsx";
-import "./Styles/App.css";
-import AdminDashboard from "./pages/adminDashboard.jsx";
-import AdminRoute from "./Routes/adminRoute.jsx";
-import TextSizeControl from "./components/TextSizeControl.jsx";
-import VolunteerDeliveries from "./pages/VolunteerDeliveries.jsx";
-import AccountSettings from "./pages/AccountSettings.jsx";
+import BusinessRegister from "./pages/BusinessRegister";
+import VolunteerRegister from "./pages/VolunteerRegister";
+import EligibilityVerification from "./pages/EligibilityVerification";
+import AccessibilityPreferences from "./pages/AccessibilityPreferences";
+import RecipientBrowsePage from "./pages/RecipientBrowsePage";
+import { auth, db } from "./firebase";
+import HomePage from "./pages/HomePage";
+import Navbar from "./NavBar";
+import "./App.css";
+import AdminDashboard from "./adminDashboard";
+import AdminRoute from "./adminRoute";
+import TextSizeControl from "./components/TextSizeControl";
+import VolunteerDeliveries from "./pages/VolunteerDeliveries";
+import AccountSettings from "./pages/AccountSettings";
 
 function App() {
   // Which page is showing: "login", "register", "food", "business", or "volunteer"

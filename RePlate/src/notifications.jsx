@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { collection, query, where, onSnapshot } from "firebase/firestore";
-import { db } from "../services/firebase";
+import { db } from "./firebase";
 
 function Notifications({ userId }) {
   const [notifications, setNotifications] = useState([]);

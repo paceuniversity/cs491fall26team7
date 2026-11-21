@@ -1,19 +1,11 @@
 //User story 15: As a business, I want to publish available surplus food listinfs so that eligible recipients can request food before it goes to waste.
 //User story 16: As a business, I want to update or remove my food listings so that recipients only see food that is available.
 import { useEffect, useState } from "react";
-import { auth, db } from "../services/firebase";
-import {
-  collection,
-  addDoc,
-  onSnapshot,
-  query,
-  where,
-  updateDoc,
-  deleteDoc,
-  doc,
-  serverTimestamp,
-} from "firebase/firestore";
-import "../Styles/BusinessDashboard.css";
+import { auth, db } from "../firebase";
+import {collection,addDoc,onSnapshot, query, where, updateDoc, deleteDoc, doc, serverTimestamp} from "firebase/firestore";
+import "./BusinessDashboard.css";
+
+
 
 function validate(form) {
   const errors = {};
@@ -46,7 +38,9 @@ function validate(form) {
 
   return errors;
 }
-//Prepare food image
+//Prepare food image 
+
+
 
 //Adding a new food listing form with validation and displaying the current listings.
 export default function BusinessDashboard() {
@@ -59,31 +53,25 @@ export default function BusinessDashboard() {
   });
 
   const [errors, setErrors] = useState({});
-  const [image, setImage] = useState(null);
+  const [image, setImage] = useState(null); 
   const [imagePreview, setImagePreview] = useState("");
   const [imageData, setImageData] = useState("");
   const [listings, setListings] = useState([]);
   const [editIndex, setEditIndex] = useState(null);
   const [showForm, setShowForm] = useState(false);
-
-  useEffect(() => {
-    const user = auth.currentUser;
+  
+  
+  useEffect(() => { const user = auth.currentUser;
     if (!user) return;
 
-    const q = query(
-      collection(db, "foodListings"),
-      where("businessId", "==", user.uid),
-    );
+    const q = query (collection(db, "foodListings"), where("businessId", "==", user.uid));
 
-    return onSnapshot(q, (snapshot) => {
-      const foodListings = snapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-      }));
+    return onSnapshot(q, (snapshot) => {const foodListings = snapshot.docs.map((doc) => ({id: doc.id, ...doc.data()
+    }));
 
-      setListings(foodListings);
-    });
-  }, []);
+    setListings(foodListings);
+  });
+}, []);
 
   function handleChange(e) {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -92,7 +80,7 @@ export default function BusinessDashboard() {
   function handleImageChange(e) {
     const file = e.target.files[0];
 
-    if (file) {
+    if(file) {
       setImage(file);
       setImagePreview(URL.createObjectURL(file));
 
@@ -129,26 +117,22 @@ export default function BusinessDashboard() {
             image: imageData,
             status: "available",
             businessId: auth.currentUser.uid,
-            createdAt: serverTimestamp(),
+            createdAt: serverTimestamp()
           });
-        } else {
-          const listing = listings[editIndex];
-          await updateDoc(doc(db, "foodListings", listing.id), {
-            foodName: form.foodName,
-            quantity: Number(form.quantity),
-            description: form.description,
-            pickupStartTime: form.pickupStartTime,
-            pickupEndTime: form.pickupEndTime,
-            image: imageData,
-            updatedAt: serverTimestamp(),
-          });
-        }
+    } else {
+      const listing = listings[editIndex];
+      await updateDoc(doc(db, "foodListings", listing.id), {
+        foodName: form.foodName,
+        quantity: Number(form.quantity),
+        description: form.description,
+        pickupStartTime: form.pickupStartTime,
+        pickupEndTime: form.pickupEndTime,
+        image: imageData,
+        updatedAt: serverTimestamp()
+      });
+    }
         setForm({
-          foodName: "",
-          quantity: "",
-          description: "",
-          pickupStartTime: "",
-          pickupEndTime: "",
+          foodName: "", quantity: "", description: "", pickupStartTime: "", pickupEndTime: "",
         });
 
         setImage(null);
@@ -156,6 +140,7 @@ export default function BusinessDashboard() {
         setImageData("");
         setEditIndex(null);
         setShowForm(false);
+
       } catch (error) {
         console.error("Can't add food listing:", error);
       }
@@ -203,194 +188,184 @@ export default function BusinessDashboard() {
     );
   }
 
+  
   return (
-    <main className="FoodListingForm">
+    <main className = "FoodListingForm">
       {/*Dashboard heading and Add button */}
-      <div className="dashboard-header">
+      <div className = "dashboard-header">
         <h1>Food Listing</h1>
 
         <button
-          type="button"
-          onClick={() => {
-            setForm({
-              foodName: "",
-              quantity: "",
-              description: "",
-              pickupStartTime: "",
-              pickupEndTime: "",
-            });
-
+          type = "button"
+          onClick = {() => {
+            setForm({foodName: "", quantity: "", description: "", pickupStartTime: "", pickupEndTime: "", });
+            
             setImagePreview("");
             setImageData("");
             setEditIndex(null);
             setErrors({});
             setShowForm(true);
-          }}
-        >
-          {" "}
-          + Add Food Listing
+          }} > + Add Food Listing
         </button>
       </div>
 
       {showForm && (
-        <div className="listing-popup">
-          <div className="popup-content">
-            <div className="popup-header">
+        <div className = "listing-popup">
+          <div className = "popup-content">
+
+            <div className = "popup-header">
               <h2>
                 {editIndex === null ? "Add Food Listing" : "Edit Food Listing"}
               </h2>
 
-              <button type="button" onClick={() => setShowForm(false)}>
-                {" "}
-                Close
+              <button
+                type = "button"
+                onClick={() => setShowForm(false)} > Close
               </button>
             </div>
 
             <form onSubmit={handleSubmit}>
-              <div className="image-upload">
-                <label htmlFor="foodImage">
-                  {imagePreview && (
-                    <img src={imagePreview} alt="Food preview" />
-                  )}
-                  {!imagePreview && (
-                    <>
-                      <i className="bi bi-image upload-icon"></i>
-                      <p>Add Photo</p>
-                      <small>Click to upload PNG or JPG</small>
-                    </>
-                  )}
-                </label>
 
-                <input
-                  type="file"
-                  id="foodImage"
-                  accept="image/png, image/jpeg"
-                  onChange={handleImageChange}
-                  hidden
-                />
-              </div>
+            <div className = "image-upload">
+              <label htmlFor = "foodImage"> 
+                {imagePreview && <img src = {imagePreview} alt = "Food preview" />}
+                {! imagePreview && (
+                  <>
+                    <i className = "bi bi-image upload-icon"></i>
+                    <p>Add Photo</p>
+                    <small>Click to upload PNG or JPG</small>
+                  </>
+                )}
+              </label>
 
-              <div>
-                <label htmlFor="foodName">Food Name:</label>
-                <input
-                  type="text"
-                  id="foodName"
-                  name="foodName"
-                  value={form.foodName}
-                  onChange={handleChange}
-                  aria-invalid={!!errors.foodName}
-                  aria-describedby="foodName-error"
-                />
-                {errorFor("foodName")}
-              </div>
+              <input
+                type = "file"
+                id = "foodImage"
+                accept = "image/png, image/jpeg"
+                onChange = {handleImageChange}
+                hidden
+              />
+            </div>
 
-              <div>
-                <label htmlFor="quantity">Quantity:</label>
-                <input
-                  type="number"
-                  id="quantity"
-                  name="quantity"
-                  value={form.quantity}
-                  onChange={handleChange}
-                  aria-invalid={!!errors.quantity}
-                  aria-describedby="quantity-error"
-                />
-                {errorFor("quantity")}
-              </div>
-              <div>
-                <label htmlFor="description">Description:</label>
-                <textarea
-                  id="description"
-                  name="description"
-                  value={form.description}
-                  onChange={handleChange}
-                  aria-invalid={!!errors.description}
-                  aria-describedby="description-error"
-                />
-                {errorFor("description")}
-              </div>
-              <div>
-                <label htmlFor="pickupStartTime">Pickup Start Time:</label>
-                <input
-                  type="datetime-local"
-                  id="pickupStartTime"
-                  name="pickupStartTime"
-                  value={form.pickupStartTime}
-                  onChange={handleChange}
-                  aria-invalid={!!errors.pickupStartTime}
-                  aria-describedby="pickupStartTime-error"
-                />
-                {errorFor("pickupStartTime")}
-              </div>
-              <div>
-                <label htmlFor="pickupEndTime">Pickup End Time:</label>
-                <input
-                  type="datetime-local"
-                  id="pickupEndTime"
-                  name="pickupEndTime"
-                  value={form.pickupEndTime}
-                  onChange={handleChange}
-                  aria-invalid={!!errors.pickupEndTime}
-                  aria-describedby="pickupEndTime-error"
-                />
-                {errorFor("pickupEndTime")}
-              </div>
+            <div>
+              <label htmlFor = "foodName">Food Name:</label>
+              <input
+                type = "text"
+                id = "foodName"
+                name= "foodName"
+                value = {form.foodName}
+                onChange = {handleChange}
+                aria-invalid = {!!errors.foodName}
+                aria-describedby = "foodName-error"
+              />
+              {errorFor("foodName")}
+            </div>
 
-              <button type="submit">
-                {editIndex === null ? "Add Listing" : "Save Changes"}
-              </button>
-            </form>
-          </div>
+            <div>
+              <label htmlFor="quantity">Quantity:</label>
+              <input
+                type="number"
+                id="quantity"
+                name="quantity"
+                value={form.quantity}
+                onChange={handleChange}
+                aria-invalid={!!errors.quantity}
+                aria-describedby="quantity-error"
+              />
+              {errorFor("quantity")}
+            </div>
+            <div>
+              <label htmlFor="description">Description:</label>
+              <textarea
+                id="description"
+                name="description"
+                value={form.description}
+                onChange={handleChange}
+                aria-invalid={!!errors.description}
+                aria-describedby="description-error"
+              />
+              {errorFor("description")}
+            </div>
+            <div>
+              <label htmlFor="pickupStartTime">Pickup Start Time:</label>
+              <input
+                type="datetime-local"
+                id="pickupStartTime"
+                name="pickupStartTime"
+                value={form.pickupStartTime}
+                onChange={handleChange}
+                aria-invalid={!!errors.pickupStartTime}
+                aria-describedby="pickupStartTime-error"
+              />
+              {errorFor("pickupStartTime")}
+            </div>
+            <div>
+              <label htmlFor="pickupEndTime">Pickup End Time:</label>
+              <input
+                type="datetime-local"
+                id="pickupEndTime"
+                name="pickupEndTime"
+                value={form.pickupEndTime}
+                onChange={handleChange}
+                aria-invalid={!!errors.pickupEndTime}
+                aria-describedby="pickupEndTime-error"
+              />
+              {errorFor("pickupEndTime")}
+            </div>
+
+            <button type="submit">
+              {editIndex === null ? "Add Listing" : "Save Changes"}
+            </button>
+          </form>
         </div>
-      )}
+      </div>
+    )}
 
-      <div className="current-listings-left">
+      <div className = "current-listings-left">
         <h2>Current Listings</h2>
 
-        <div className="food-listing-card-left">
-          {listings.map((foodListing, listingIndex) => (
-            <div className="food-listing-card" key={foodListing.id}>
-              {foodListing.image && (
-                <img
-                  src={foodListing.image}
-                  className="food-listing-image"
-                  alt={foodListing.foodName}
-                />
-              )}
+        <div className = "food-listing-card-left">
+     
+        {listings.map((foodListing, listingIndex) => (
+        <div className = "food-listing-card" key={foodListing.id}>
+          {foodListing.image && (
+            <img
+              src = {foodListing.image}
+              className = "food-listing-image"
+              alt = {foodListing.foodName} 
+            />
+          )}
 
-              <div className="food-listing-details">
-                <h3 className="food-listing-details">{foodListing.foodName}</h3>
+          <div className = "food-listing-details">
 
-                <p>Quantity: {foodListing.quantity}</p>
+            <h3 className = "food-listing-details">{foodListing.foodName}</h3>
 
-                <p>description: {foodListing.description}</p>
+            <p>Quantity: {foodListing.quantity}</p>
 
-                <p>Pickup Start: {foodListing.pickupStartTime}</p>
+            <p>description: {foodListing.description}</p>
 
-                <p>Pickup End: {foodListing.pickupEndTime}</p>
+            <p>Pickup Start: {foodListing.pickupStartTime}</p>
 
-                <div className="food-listing-buttons">
-                  <button
-                    type="button"
-                    onClick={() => handleEdit(foodListing, listingIndex)}
-                  >
-                    {" "}
-                    Edit Listing
-                  </button>
+            <p>Pickup End: {foodListing.pickupEndTime}</p>
 
-                  <button
-                    type="button"
-                    onClick={() => handleRemove(listingIndex)}
-                  >
-                    {" "}
-                    Delete Listing
-                  </button>
-                </div>
+            <div className = "food-listing-buttons">
+              <button 
+                type = "button"
+                onClick = {() => handleEdit(foodListing, listingIndex)}> Edit Listing
+              </button>
+
+              <button
+                type = "button"
+                onClick = {() => handleRemove(listingIndex)}> Delete Listing
+                </button>
               </div>
             </div>
+          </div>
           ))}
         </div>
       </div>
     </main>
   );
 }
+
+

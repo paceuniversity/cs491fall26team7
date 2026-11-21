@@ -1,5 +1,5 @@
 import { useState } from "react";
-import "../Styles/HomePage.css";
+import "./HomePage.css";
 
 export default function HomePage({ setPage, profile }) {
   const [deliveryType, setDeliveryType] = useState("delivery");

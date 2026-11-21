@@ -4,13 +4,12 @@ import {
   acceptDeliveryRequest,
   getAvailableDeliveryOpportunities,
 } from "../services/deliveryService";
-import "../Styles/VolunteerDeliveries.css";
+import "./VolunteerDeliveries.css";
 
 function formatPickupTime(value) {
   if (!value) return "Not provided";
 
-  const date =
-    typeof value.toDate === "function" ? value.toDate() : new Date(value);
+  const date = typeof value.toDate === "function" ? value.toDate() : new Date(value);
   if (Number.isNaN(date.getTime())) return String(value);
 
   return new Intl.DateTimeFormat("en-US", {
@@ -122,10 +121,7 @@ export default function VolunteerDeliveries({ profile }) {
             <strong>{volunteerArea || "your service area"}</strong>.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setRefreshCount((count) => count + 1)}
-        >
+        <button type="button" onClick={() => setRefreshCount((count) => count + 1)}>
           Refresh
         </button>
       </div>

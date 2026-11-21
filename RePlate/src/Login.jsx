@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
-import { auth, db } from "../services/firebase";
-import "../Styles/Login.css";
+import { auth, db } from "./firebase";
+import "./Login.css";
 
 function Login({ setPage }) {
   const [email, setEmail] = useState("");
