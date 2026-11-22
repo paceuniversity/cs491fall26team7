@@ -1,0 +1,238 @@
+/* ELIGIBILITY VERIFICATION PAGE */
+
+.eligibility-page {
+  width: 100%;
+  min-height: 100vh;
+  padding: 60px 20px 120px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  background: linear-gradient(145deg, #f1f8f6 0%, #dfece9 55%, #eff9f7 100%);
+  box-sizing: border-box;
+}
+
+/* MAIN CARD */
+
+.eligibility-card {
+  width: 100%;
+  max-width: 500px;
+  padding: 42px;
+  background: #ffffff;
+  border: 1px solid #e7eee3;
+  border-radius: 24px;
+  box-shadow: 0 16px 50px rgba(49, 83, 55, 0.09);
+  box-sizing: border-box;
+  animation: eligibilityFadeIn 0.5s ease;
+}
+
+.eligibility-header {
+  text-align: center;
+  margin-bottom: 30px;
+}
+
+.eligibility-icon {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #e8f1e4;
+  color: #17c59c;
+  border-radius: 50%;
+  font-size: 30px;
+}
+
+.eligibility-header h2 {
+  color: #2d4b37;
+  font-size: 28px;
+  font-weight: 700;
+  margin: 0 0 12px;
+}
+
+.eligibility-header p {
+  color: #829084;
+  font-size: 14px;
+  line-height: 1.7;
+  margin: 0;
+}
+
+.eligibility-card .demo-records {
+  margin-bottom: 28px;
+  padding: 15px 18px;
+  background: #f6faf7;
+  border: 1px solid #e0e9e3;
+  border-radius: 11px;
+  color: #4f7957;
+  font-size: 13px;
+}
+
+.eligibility-card .demo-records summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.eligibility-card .demo-records ul {
+  margin: 14px 0 0;
+  padding-left: 20px;
+  line-height: 1.8;
+  color: #52665a;
+}
+
+.eligibility-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.eligibility-card .form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.eligibility-card .form-field label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #17c59c;
+  text-align: left;
+}
+
+.eligibility-card .form-field input {
+  width: 100%;
+  padding: 14px 16px;
+  background: #fafcf9;
+  border: 1px solid #dce7d9;
+  border-radius: 11px;
+  color: #283c2d;
+  font-size: 14px;
+  font-family: inherit;
+  box-sizing: border-box;
+  outline: none;
+  color-scheme: light;
+  transition: all 0.2s ease;
+}
+
+.eligibility-card .form-field input::placeholder {
+  color: #a3afa3;
+}
+
+.eligibility-card .form-field input:hover {
+  border-color: #a6bea8;
+}
+
+.eligibility-card .form-field input:focus {
+  background: #ffffff;
+  border-color: #9dc1b8;
+  box-shadow: 0 0 0 4px rgba(109, 151, 115, 0.12);
+}
+
+.eligibility-card .form-field input[aria-invalid="true"] {
+  border-color: #d66b65;
+}
+
+#root .eligibility-submit {
+  width: 100%;
+  padding: 15px;
+  margin-top: 8px;
+  background: #17c59c;
+  color: #ffffff;
+  border: none;
+  border-radius: 11px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+#root .eligibility-submit:hover:not(:disabled) {
+  background: #0fa983;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(23, 197, 156, 0.2);
+}
+
+#root .eligibility-submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+#root .eligibility-submit:focus-visible {
+  outline: 3px solid #7fa989;
+  outline-offset: 3px;
+}
+
+.eligibility-card .field-error {
+  color: #b94b47;
+  font-size: 12px;
+  margin: 0;
+  text-align: left;
+}
+
+.eligibility-card .status-message {
+  margin-top: 22px;
+  padding: 16px;
+  border-radius: 11px;
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: left;
+}
+
+.eligibility-card .status-message p {
+  margin: 8px 0 0;
+}
+
+.eligibility-card .status-error,
+.eligibility-card .status-not-eligible {
+  background: #fff0ef;
+  border: 1px solid #f5d4d1;
+  color: #b94b47;
+}
+
+.eligibility-card .status-pending-review {
+  background: #fff9e8;
+  border: 1px solid #f1e0a5;
+  color: #80641e;
+}
+
+.eligibility-card .status-verified {
+  background: #edf9f2;
+  border: 1px solid #c8ead4;
+  color: #287b60;
+}
+
+@keyframes eligibilityFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 600px) {
+  .eligibility-page {
+    padding: 35px 15px 110px;
+  }
+
+  .eligibility-card {
+    padding: 30px 22px;
+    border-radius: 18px;
+  }
+
+  .eligibility-header h2 {
+    font-size: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eligibility-card {
+    animation: none;
+  }
+
+  #root .eligibility-submit {
+    transition: none;
+  }
+}

@@ -87,7 +87,13 @@ function Login({ setPage }) {
               {error}
             </p>
           )}
-
+          <button
+            type="button"
+            className="forgot-password-link"
+            onClick={() => setPage("forgot-password")}
+          >
+            Forgot Password?
+          </button>
           <button className="login-button" type="submit">
             Log in →
           </button>
