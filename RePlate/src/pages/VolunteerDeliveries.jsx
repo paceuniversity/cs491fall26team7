@@ -1,8 +1,15 @@
 import { useEffect, useState } from "react";
-import { isApprovedVolunteer } from "../domain/delivery";
+import {
+  DELIVERY_STATUS,
+  deliveryStatusLabel,
+  getNextDeliveryStatus,
+  isApprovedVolunteer,
+} from "../domain/delivery";
 import {
   acceptDeliveryRequest,
+  getAssignedDeliveries,
   getAvailableDeliveryOpportunities,
+  updateDeliveryStatus,
 } from "../services/deliveryService";
 import "./VolunteerDeliveries.css";
 
@@ -20,10 +27,12 @@ function formatPickupTime(value) {
 
 export default function VolunteerDeliveries({ profile }) {
   const [opportunities, setOpportunities] = useState([]);
+  const [assignedDeliveries, setAssignedDeliveries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [acceptingId, setAcceptingId] = useState("");
+  const [updatingId, setUpdatingId] = useState("");
   const [refreshCount, setRefreshCount] = useState(0);
 
   const userId = profile?.uid;
@@ -43,9 +52,14 @@ export default function VolunteerDeliveries({ profile }) {
       setLoading(true);
       setError("");
       try {
-        const availableDeliveries =
-          await getAvailableDeliveryOpportunities(volunteerArea);
-        if (active) setOpportunities(availableDeliveries);
+        const [availableDeliveries, volunteerDeliveries] = await Promise.all([
+          getAvailableDeliveryOpportunities(volunteerArea),
+          getAssignedDeliveries(userId),
+        ]);
+        if (active) {
+          setOpportunities(availableDeliveries);
+          setAssignedDeliveries(volunteerDeliveries);
+        }
       } catch {
         if (active) {
           setError(
@@ -69,12 +83,16 @@ export default function VolunteerDeliveries({ profile }) {
     setMessage("");
 
     try {
-      await acceptDeliveryRequest(delivery.id, userId);
+      const acceptedDelivery = await acceptDeliveryRequest(delivery.id, userId);
       setOpportunities((currentOpportunities) =>
         currentOpportunities.filter(
           (opportunity) => opportunity.id !== delivery.id,
         ),
       );
+      setAssignedDeliveries((currentDeliveries) => [
+        ...currentDeliveries,
+        acceptedDelivery,
+      ]);
       setMessage(
         `${delivery.foodSummary || "The delivery"} was added to your assigned deliveries.`,
       );
@@ -85,6 +103,50 @@ export default function VolunteerDeliveries({ profile }) {
       );
     } finally {
       setAcceptingId("");
+    }
+  }
+
+  async function handleStatusUpdate(delivery) {
+    const nextStatus = getNextDeliveryStatus(delivery.status);
+    if (!nextStatus) return;
+
+    setUpdatingId(delivery.id);
+    setError("");
+    setMessage("");
+
+    try {
+      const updatedDelivery = await updateDeliveryStatus(
+        delivery.id,
+        userId,
+        nextStatus,
+      );
+
+      if (nextStatus === DELIVERY_STATUS.DELIVERED) {
+        setAssignedDeliveries((currentDeliveries) =>
+          currentDeliveries.filter(
+            (assignedDelivery) => assignedDelivery.id !== delivery.id,
+          ),
+        );
+      } else {
+        setAssignedDeliveries((currentDeliveries) =>
+          currentDeliveries.map((assignedDelivery) =>
+            assignedDelivery.id === delivery.id
+              ? updatedDelivery
+              : assignedDelivery,
+          ),
+        );
+      }
+
+      setMessage(
+        `${delivery.foodSummary || "The delivery"} is now ${deliveryStatusLabel(nextStatus).toLocaleLowerCase()}.`,
+      );
+    } catch (statusError) {
+      setError(
+        statusError.message ||
+          "The delivery status could not be updated. Refresh and try again.",
+      );
+    } finally {
+      setUpdatingId("");
     }
   }
 
@@ -130,6 +192,52 @@ export default function VolunteerDeliveries({ profile }) {
       {error && <p role="alert">{error}</p>}
       {message && <p role="status">{message}</p>}
 
+      <section aria-labelledby="assigned-deliveries-title">
+        <h2 id="assigned-deliveries-title">My assigned deliveries</h2>
+        {!loading && !error && assignedDeliveries.length === 0 && (
+          <p>You do not have an active assigned delivery.</p>
+        )}
+
+        <div className="delivery-grid">
+          {assignedDeliveries.map((delivery) => {
+            const nextStatus = getNextDeliveryStatus(delivery.status);
+            return (
+              <article className="delivery-card" key={delivery.id}>
+                <h3>{delivery.foodSummary || "Food delivery"}</h3>
+                <p className="delivery-status">
+                  Status: {deliveryStatusLabel(delivery.status)}
+                </p>
+                <dl>
+                  <div>
+                    <dt>Pickup area</dt>
+                    <dd>{delivery.pickupArea || "Not provided"}</dd>
+                  </div>
+                  <div>
+                    <dt>Delivery area</dt>
+                    <dd>{delivery.deliveryArea || "Not provided"}</dd>
+                  </div>
+                </dl>
+                {nextStatus && (
+                  <button
+                    type="button"
+                    disabled={Boolean(updatingId)}
+                    onClick={() => handleStatusUpdate(delivery)}
+                  >
+                    {updatingId === delivery.id
+                      ? "Updating..."
+                      : nextStatus === DELIVERY_STATUS.PICKED_UP
+                        ? "Mark as picked up"
+                        : "Mark as delivered"}
+                  </button>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
+      <section aria-labelledby="available-deliveries-title">
+        <h2 id="available-deliveries-title">Available deliveries</h2>
       {!loading && !error && opportunities.length === 0 && (
         <p role="status">
           There are no available delivery opportunities in your area right now.
@@ -168,6 +276,7 @@ export default function VolunteerDeliveries({ profile }) {
           </article>
         ))}
       </div>
+      </section>
     </main>
   );
 }

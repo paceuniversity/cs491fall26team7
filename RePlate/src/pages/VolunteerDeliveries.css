@@ -69,6 +69,19 @@
   margin: 0;
 }
 
+.volunteer-deliveries section {
+  margin-top: 32px;
+}
+
+.delivery-status {
+  display: inline-block;
+  padding: 5px 10px;
+  color: #23483b;
+  font-weight: 700;
+  background: #dcefe8;
+  border-radius: 999px;
+}
+
 @media (max-width: 600px) {
   .deliveries-heading {
     flex-direction: column;

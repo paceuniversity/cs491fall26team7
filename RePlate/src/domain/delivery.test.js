@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  DELIVERY_STATUS,
+  deliveryStatusLabel,
+  getNextDeliveryStatus,
   isApprovedVolunteer,
   isDeliveryNearVolunteer,
   sortByPickupTime,
@@ -43,5 +46,16 @@ describe("delivery domain — US19", () => {
       "earlier",
       "later",
     ]);
+  });
+
+  it("only allows pickup and delivery status updates in order", () => {
+    expect(getNextDeliveryStatus(DELIVERY_STATUS.ACCEPTED)).toBe(
+      DELIVERY_STATUS.PICKED_UP,
+    );
+    expect(getNextDeliveryStatus(DELIVERY_STATUS.PICKED_UP)).toBe(
+      DELIVERY_STATUS.DELIVERED,
+    );
+    expect(getNextDeliveryStatus(DELIVERY_STATUS.DELIVERED)).toBeNull();
+    expect(deliveryStatusLabel(DELIVERY_STATUS.PICKED_UP)).toBe("Picked up");
   });
 });

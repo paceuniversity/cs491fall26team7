@@ -5,13 +5,17 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   acceptDeliveryRequest,
+  getAssignedDeliveries,
   getAvailableDeliveryOpportunities,
+  updateDeliveryStatus,
 } from "../services/deliveryService";
 import VolunteerDeliveries from "./VolunteerDeliveries";
 
 vi.mock("../services/deliveryService", () => ({
   acceptDeliveryRequest: vi.fn(),
+  getAssignedDeliveries: vi.fn(),
   getAvailableDeliveryOpportunities: vi.fn(),
+  updateDeliveryStatus: vi.fn(),
 }));
 
 const APPROVED_VOLUNTEER = {
@@ -38,6 +42,13 @@ describe("VolunteerDeliveries", () => {
         pickupWindowStart: "2026-11-10T17:00:00.000Z",
       },
     ]);
+    vi.mocked(getAssignedDeliveries).mockResolvedValue([]);
+    vi.mocked(updateDeliveryStatus).mockResolvedValue({
+      id: "delivery-2",
+      foodSummary: "Grocery box",
+      status: "picked-up",
+      volunteerId: "volunteer-1",
+    });
   });
 
   it("allows an approved volunteer to accept an available delivery", async () => {
@@ -58,6 +69,67 @@ describe("VolunteerDeliveries", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText("Prepared sandwiches")).not.toBeInTheDocument();
+  });
+
+  it("updates an assigned delivery from accepted to picked up", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getAvailableDeliveryOpportunities).mockResolvedValue([]);
+    vi.mocked(getAssignedDeliveries).mockResolvedValue([
+      {
+        id: "delivery-2",
+        foodSummary: "Grocery box",
+        pickupArea: "10010",
+        deliveryArea: "10010",
+        status: "accepted",
+        volunteerId: "volunteer-1",
+      },
+    ]);
+
+    render(<VolunteerDeliveries profile={APPROVED_VOLUNTEER} />);
+    await user.click(
+      await screen.findByRole("button", { name: "Mark as picked up" }),
+    );
+
+    expect(updateDeliveryStatus).toHaveBeenCalledWith(
+      "delivery-2",
+      "volunteer-1",
+      "picked-up",
+    );
+    expect(await screen.findByText("Status: Picked up")).toBeInTheDocument();
+  });
+
+  it("marks a picked-up delivery as delivered", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getAvailableDeliveryOpportunities).mockResolvedValue([]);
+    vi.mocked(getAssignedDeliveries).mockResolvedValue([
+      {
+        id: "delivery-2",
+        foodSummary: "Grocery box",
+        status: "picked-up",
+        volunteerId: "volunteer-1",
+      },
+    ]);
+    vi.mocked(updateDeliveryStatus).mockResolvedValue({
+      id: "delivery-2",
+      foodSummary: "Grocery box",
+      status: "delivered",
+      volunteerId: "volunteer-1",
+    });
+
+    render(<VolunteerDeliveries profile={APPROVED_VOLUNTEER} />);
+    await user.click(
+      await screen.findByRole("button", { name: "Mark as delivered" }),
+    );
+
+    expect(updateDeliveryStatus).toHaveBeenCalledWith(
+      "delivery-2",
+      "volunteer-1",
+      "delivered",
+    );
+    expect(
+      await screen.findByText("Grocery box is now delivered."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Status: Picked up")).not.toBeInTheDocument();
   });
 
   afterEach(() => {
@@ -86,6 +158,7 @@ describe("VolunteerDeliveries", () => {
       ),
     ).toBeInTheDocument();
     expect(getAvailableDeliveryOpportunities).not.toHaveBeenCalled();
+    expect(getAssignedDeliveries).not.toHaveBeenCalled();
   });
 
   it("explains when no nearby deliveries are available", async () => {

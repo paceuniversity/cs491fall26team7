@@ -5,6 +5,11 @@ export const DELIVERY_STATUS = Object.freeze({
   DELIVERED: "delivered",
 });
 
+const DELIVERY_TRANSITIONS = Object.freeze({
+  [DELIVERY_STATUS.ACCEPTED]: DELIVERY_STATUS.PICKED_UP,
+  [DELIVERY_STATUS.PICKED_UP]: DELIVERY_STATUS.DELIVERED,
+});
+
 export function isApprovedVolunteer(profile) {
   return profile?.role === "volunteer" && profile?.status === "approved";
 }
@@ -33,4 +38,18 @@ export function sortByPickupTime(deliveries) {
       String(second.pickupWindowStart ?? ""),
     ),
   );
+}
+
+export function getNextDeliveryStatus(currentStatus) {
+  return DELIVERY_TRANSITIONS[currentStatus] ?? null;
+}
+
+export function deliveryStatusLabel(status) {
+  const labels = {
+    [DELIVERY_STATUS.ACCEPTED]: "Accepted",
+    [DELIVERY_STATUS.PICKED_UP]: "Picked up",
+    [DELIVERY_STATUS.DELIVERED]: "Delivered",
+  };
+
+  return labels[status] ?? status;
 }
