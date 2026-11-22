@@ -104,7 +104,7 @@
     font-family: "Trebuchet MS", sans-serif;
 }
 
-/*Food Lisings */
+/* Food Lisings */
 
 .recipient-food-section {
     padding: 0;
@@ -156,7 +156,7 @@
     margin-bottom: 8px;
 }
 
-/*Food Listing Title */
+/* Food Listing Title */
 
 .food-section-title {
     background: transparent;
@@ -176,7 +176,7 @@
     background: white;
 }
 
-/*Request Food button */
+/* Request Food button */
 
 .request-food-button {
     width: 100%;
@@ -200,3 +200,46 @@
 .request-food-button {
     transition: all 0.3 ease;
 }
+
+/* Request Food Window Popup */
+.request-window-overlay {
+    position: fixed;
+    inset: 0;
+    background: black;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+    z-index: 2000;
+}
+
+.request-window {
+    position: relative;
+    background: white;
+    width: 100%;
+    max-width: 500px;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 35px;
+    border-radius: 20px;
+    box-shadow: 0 15px 45px black;
+}
+
+.close-request-window {
+    position: absolute;
+    top: 15pxright;
+    background: none;
+    border: none;
+    border: none;
+    font-size: 30px;
+    cursor: pointer;
+    color: lightslategrey;
+}
+
+.request-window h2 {
+    color: dark rgb(0, 65, 0);
+    font-size: 30px;
+    font-weight: 700;
+}
+
+
