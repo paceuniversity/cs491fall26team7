@@ -1,89 +1,271 @@
 .volunteer-deliveries {
-  width: min(960px, calc(100% - 32px));
-  margin: 0 auto 100px;
+  --delivery-navy: #0a647d;
+  --delivery-teal: #17c59c;
+  --delivery-green: #376f5b;
+  --delivery-ink: #243d32;
+  --delivery-muted: #60756a;
+  --delivery-border: #cfe1da;
+
+  width: min(1080px, calc(100% - 40px));
+  margin: 0 auto 110px;
+  padding-top: 32px;
+  color: var(--delivery-ink);
   text-align: left;
 }
 
 .deliveries-heading {
+  position: relative;
+  overflow: hidden;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 24px;
-  margin-bottom: 24px;
+  margin-bottom: 32px;
+  padding: 34px;
+  color: #ffffff;
+  background:
+    radial-gradient(circle at 92% 10%, rgb(255 255 255 / 18%) 0 90px, transparent 91px),
+    linear-gradient(135deg, var(--delivery-navy), #168a8d);
+  border: 1px solid rgb(23 197 156 / 45%);
+  border-radius: 24px;
+  box-shadow: 0 14px 34px rgb(10 100 125 / 18%);
 }
 
 .deliveries-heading h1 {
-  margin-bottom: 8px;
+  position: relative;
+  z-index: 1;
+  margin: 0 0 10px;
+  color: #ffffff;
+  font-size: clamp(1.8rem, 4vw, 2.6rem);
+  letter-spacing: -0.02em;
 }
 
 .deliveries-heading p {
+  position: relative;
+  z-index: 1;
   margin: 0;
+  color: #e5fffa;
+  font-size: 1.02rem;
+}
+
+.deliveries-heading strong {
+  color: #ffffff;
 }
 
 .deliveries-heading button,
 .delivery-card button {
   min-height: 44px;
-  padding: 10px 16px;
+  padding: 11px 18px;
   color: #ffffff;
-  background: #376f5b;
-  border: 0;
-  border-radius: 8px;
+  font-weight: 700;
+  background: var(--delivery-green);
+  border: 1px solid transparent;
+  border-radius: 12px;
   cursor: pointer;
+  box-shadow: 0 5px 14px rgb(55 111 91 / 20%);
+  transition:
+    transform 160ms ease,
+    background-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.deliveries-heading button {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+  color: var(--delivery-navy);
+  background: #ffffff;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 14%);
+}
+
+.deliveries-heading button:hover,
+.delivery-card button:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgb(10 100 125 / 22%);
+}
+
+.deliveries-heading button:hover {
+  background: #eafff9;
+}
+
+.delivery-card button:hover:not(:disabled) {
+  background: #285d49;
+}
+
+.delivery-card button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.volunteer-deliveries > [role="alert"],
+.volunteer-deliveries > [role="status"] {
+  margin: 18px 0;
+  padding: 14px 18px;
+  background: #ffffff;
+  border: 1px solid var(--delivery-border);
+  border-left: 5px solid var(--delivery-teal);
+  border-radius: 12px;
+  box-shadow: 0 4px 14px rgb(36 61 50 / 7%);
+}
+
+.volunteer-deliveries > [role="alert"] {
+  color: #8a302c;
+  background: #fff7f6;
+  border-color: #efcbc8;
+  border-left-color: #b94b47;
 }
 
 .delivery-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 22px;
 }
 
 .delivery-card {
-  padding: 20px;
+  position: relative;
+  overflow: hidden;
+  padding: 24px;
   background: #ffffff;
-  border: 1px solid #c7d8d1;
-  border-radius: 12px;
-  box-shadow: 0 4px 12px rgb(0 0 0 / 8%);
+  border: 1px solid var(--delivery-border);
+  border-radius: 18px;
+  box-shadow: 0 8px 24px rgb(36 61 50 / 9%);
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
 }
 
-.delivery-card h2 {
-  margin-top: 0;
+.delivery-card::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 5px;
+  content: "";
+  background: linear-gradient(90deg, var(--delivery-teal), var(--delivery-navy));
+}
+
+.delivery-card:hover {
+  transform: translateY(-3px);
+  border-color: #9fcfc0;
+  box-shadow: 0 14px 30px rgb(36 61 50 / 13%);
+}
+
+.delivery-card h2,
+.delivery-card h3 {
+  margin: 4px 0 16px;
+  color: var(--delivery-navy);
+  font-size: 1.25rem;
 }
 
 .delivery-card dl {
-  margin-bottom: 0;
+  margin: 0 0 20px;
 }
 
 .delivery-card dl div {
   display: grid;
   grid-template-columns: 110px 1fr;
   gap: 12px;
-  padding: 7px 0;
-  border-bottom: 1px solid #e6eeeb;
+  padding: 10px 0;
+  border-bottom: 1px solid #e8f0ed;
 }
 
 .delivery-card dt {
+  color: var(--delivery-muted);
   font-weight: 700;
 }
 
 .delivery-card dd {
   margin: 0;
+  color: var(--delivery-ink);
+  overflow-wrap: anywhere;
 }
 
 .volunteer-deliveries section {
-  margin-top: 32px;
+  margin-top: 38px;
+}
+
+.volunteer-deliveries section > h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 18px;
+  color: var(--delivery-ink);
+  font-size: 1.45rem;
+}
+
+.volunteer-deliveries section > h2::before {
+  width: 7px;
+  height: 28px;
+  content: "";
+  background: var(--delivery-teal);
+  border-radius: 999px;
+}
+
+.volunteer-deliveries section > p {
+  padding: 20px;
+  color: var(--delivery-muted);
+  text-align: center;
+  background: #f1f7f4;
+  border: 1px dashed #abc8bc;
+  border-radius: 14px;
 }
 
 .delivery-status {
   display: inline-block;
-  padding: 5px 10px;
-  color: #23483b;
+  margin: 0 0 14px;
+  padding: 6px 11px;
+  color: #205140;
   font-weight: 700;
-  background: #dcefe8;
+  font-size: 0.88rem;
+  background: #ddf5ec;
+  border: 1px solid #b8dfd0;
   border-radius: 999px;
 }
 
 @media (max-width: 600px) {
+  .volunteer-deliveries {
+    width: min(100% - 24px, 1080px);
+    padding-top: 18px;
+  }
+
   .deliveries-heading {
     flex-direction: column;
+    padding: 26px 22px;
+    border-radius: 18px;
+  }
+
+  .deliveries-heading button {
+    width: 100%;
+  }
+
+  .delivery-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .delivery-card {
+    padding: 22px 18px;
+  }
+
+  .delivery-card dl div {
+    grid-template-columns: 96px 1fr;
+  }
+
+  .delivery-card button {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deliveries-heading button,
+  .delivery-card,
+  .delivery-card button {
+    transition: none;
+  }
+
+  .deliveries-heading button:hover,
+  .delivery-card:hover,
+  .delivery-card button:hover:not(:disabled) {
+    transform: none;
   }
 }
