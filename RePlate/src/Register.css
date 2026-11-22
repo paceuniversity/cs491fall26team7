@@ -36,7 +36,7 @@
   align-items: center;
   justify-content: center;
   background: #e8f1e4;
-  color: #4a7655;
+  color: #17c59c;
   font-size: 34px;
   border-radius: 50%;
 }
@@ -135,7 +135,7 @@
 
 .register-button:focus-visible,
 .register-login-link:focus-visible {
-  outline: 3px solid #7fa989;
+  outline: 3px solid #17c59c;
   outline-offset: 3px;
 }
 
@@ -149,7 +149,7 @@
 .register-login-link {
   border: none;
   background: transparent;
-  color: #4f7957;
+  color: #17c59c;
   font-weight: 700;
   cursor: pointer;
   padding: 0;

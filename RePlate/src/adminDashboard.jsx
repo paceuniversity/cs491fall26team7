@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { collection, getDocs } from "firebase/firestore";
 import { db } from "./firebase";
 import VolunteerApproval from "./pages/VolunteerApproval";
+import ManualEligibilityReview from "./pages/ManualEligibilityReview";
 
 function AdminDashboard() {
   const [users, setUsers] = useState([]);
@@ -29,9 +30,13 @@ function AdminDashboard() {
     <div className="admin-dashboard">
       <h1>RePlate Admin Dashboard</h1>
 
-      {/* US24: approve or reject pending volunteers */}
+      {/* US24: Volunteer Approval */}
       <VolunteerApproval />
 
+      {/* US23: Manual Eligibility Review */}
+      <ManualEligibilityReview />
+
+      {/* US25: User Accounts */}
       <h2>User Accounts</h2>
 
       {users.map((user) => (

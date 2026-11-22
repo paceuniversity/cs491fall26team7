@@ -38,7 +38,7 @@
   justify-content: center;
 
   background: #e8f1e4;
-  color: #4a7655;
+  color: #17c59c;
   font-size: 34px;
   border-radius: 50%;
 }
@@ -140,7 +140,7 @@
 
 #root .login-button:focus-visible,
 #root .login-register-link:focus-visible {
-  outline: 3px solid #7fa989;
+  outline: 3px solid #17c59c;
   outline-offset: 3px;
 }
 
@@ -154,7 +154,7 @@
 #root .login-register-link {
   border: none;
   background: transparent;
-  color: #4f7957;
+  color: #17c59c;
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
@@ -214,4 +214,22 @@
   #root .login-button {
     transition: none;
   }
+}
+#root .forgot-password-link {
+  display: block;
+  align-self: flex-end;
+  margin: 0 0 8px auto;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: #17c59c;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#root .forgot-password-link:hover {
+  background: transparent;
+  color: #0fa983;
+  text-decoration: underline;
 }

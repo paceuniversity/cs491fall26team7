@@ -17,6 +17,7 @@ import AdminDashboard from "./adminDashboard";
 import AdminRoute from "./adminRoute";
 import VolunteerDeliveries from "./pages/VolunteerDeliveries";
 import AccountSettings from "./pages/AccountSettings";
+import ForgotPassword from "./pages/ForgotPassword";
 
 // US12: apply the user's saved text size as soon as the app starts
 
@@ -55,6 +56,7 @@ function App() {
       {page === "browse" && <RecipientBrowsePage />}
       {page === "business" && <BusinessRegister setPage={setPage} />}
       {page === "volunteer" && <VolunteerRegister setPage={setPage} />}
+      {page === "forgot-password" && <ForgotPassword setPage={setPage} />}
       {page === "eligibility" && (
         <EligibilityVerification
           userId={profile?.uid}

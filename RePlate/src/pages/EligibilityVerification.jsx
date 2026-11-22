@@ -6,6 +6,7 @@ import {
 import { saveEligibilityResult } from "../services/eligibilityService";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "../firebase";
+import "./EligibilityVerification.css";
 
 const EMPTY_FORM = {
   verificationCode: "",
@@ -74,7 +75,6 @@ export default function EligibilityVerification({ userId, role, setPage }) {
       setTimeout(() => {
         setPage("browse");
       }, 2000);
-      
     } catch (error) {
       console.error("Eligibility verification error:", error);
 
@@ -86,6 +86,7 @@ export default function EligibilityVerification({ userId, role, setPage }) {
 
   function errorFor(field) {
     if (!errors[field]) return null;
+
     return (
       <p id={`${field}-error`} className="field-error" role="alert">
         {errors[field]}
@@ -94,94 +95,128 @@ export default function EligibilityVerification({ userId, role, setPage }) {
   }
 
   return (
-    <section className="story-card" aria-labelledby="eligibility-title">
-      <h2 id="eligibility-title">Check eligibility</h2>
-      <p>
-        Enter the unique verification code you received when registering for
-        your RePlate account. Your application will be submitted for eligibility
-        review.
-      </p>
+    <div className="eligibility-page">
+      <section className="eligibility-card" aria-labelledby="eligibility-title">
+        {/* HEADER */}
+        <div className="eligibility-header">
+          <div className="eligibility-icon">
+            <i className="bi bi-shield-check"></i>
+          </div>
 
-      <details className="demo-records">
-        <summary>Show demo records</summary>
-        <ul>
-          <li>Verified: RPL-1001, Rivera, 1988-04-12</li>
-          <li>Not eligible: RPL-1015, Walker, 1980-06-23</li>
-        </ul>
-      </details>
+          <h2 id="eligibility-title">Verify Your Eligibility</h2>
 
-      <form onSubmit={handleSubmit} noValidate>
-        <div className="form-field">
-          <label htmlFor="verificationCode">Verification code</label>
-          <input
-            id="verificationCode"
-            name="verificationCode"
-            autoComplete="off"
-            value={form.verificationCode}
-            onChange={handleChange}
-            aria-invalid={Boolean(errors.verificationCode)}
-            aria-describedby={
-              errors.verificationCode ? "verificationCode-error" : undefined
-            }
-          />
-          {errorFor("verificationCode")}
+          <p>
+            Enter the unique verification code you received when registering for
+            RePlate. Your application will be submitted for eligibility review.
+          </p>
         </div>
 
-        <div className="form-field">
-          <label htmlFor="eligibilityLastName">Last name</label>
-          <input
-            id="eligibilityLastName"
-            name="lastName"
-            autoComplete="family-name"
-            value={form.lastName}
-            onChange={handleChange}
-            aria-invalid={Boolean(errors.lastName)}
-            aria-describedby={errors.lastName ? "lastName-error" : undefined}
-          />
-          {errorFor("lastName")}
-        </div>
+        {/* DEMO RECORDS */}
+        <details className="demo-records">
+          <summary>Show demo records</summary>
 
-        <div className="form-field">
-          <label htmlFor="dateOfBirth">Date of birth</label>
-          <input
-            id="dateOfBirth"
-            name="dateOfBirth"
-            type="date"
-            autoComplete="bday"
-            value={form.dateOfBirth}
-            onChange={handleChange}
-            aria-invalid={Boolean(errors.dateOfBirth)}
-            aria-describedby={
-              errors.dateOfBirth ? "dateOfBirth-error" : undefined
-            }
-          />
-          {errorFor("dateOfBirth")}
-        </div>
+          <ul>
+            <li>Verified: RPL-1001, Rivera, 1988-04-12</li>
+            <li>Not eligible: RPL-1015, Walker, 1980-06-23</li>
+          </ul>
+        </details>
 
-        <button type="submit" disabled={submitting}>
-          {submitting ? "Checking..." : "Check eligibility"}
-        </button>
-      </form>
+        {/* ELIGIBILITY FORM */}
+        <form className="eligibility-form" onSubmit={handleSubmit} noValidate>
+          {/* VERIFICATION CODE */}
+          <div className="form-field">
+            <label htmlFor="verificationCode">Verification code</label>
 
-      {submitError && (
-        <p className="status-message status-error" role="alert">
-          {submitError}
-        </p>
-      )}
-      {result && (
-        <div
-          className={`status-message status-${result.status}`}
-          role="status"
-          aria-live="polite"
-        >
-          <strong>
-            {result.status === "verified" && "Verified"}
-            {result.status === "pending-review" && "Pending manual review"}
-            {result.status === "not-eligible" && "Not currently eligible"}
-          </strong>
-          <p>{result.message}</p>
-        </div>
-      )}
-    </section>
+            <input
+              id="verificationCode"
+              name="verificationCode"
+              type="text"
+              placeholder="RPL-XXXXXXXX"
+              autoComplete="off"
+              value={form.verificationCode}
+              onChange={handleChange}
+              aria-invalid={Boolean(errors.verificationCode)}
+              aria-describedby={
+                errors.verificationCode ? "verificationCode-error" : undefined
+              }
+            />
+
+            {errorFor("verificationCode")}
+          </div>
+
+          {/* LAST NAME */}
+          <div className="form-field">
+            <label htmlFor="eligibilityLastName">Last name</label>
+
+            <input
+              id="eligibilityLastName"
+              name="lastName"
+              type="text"
+              placeholder="Enter your last name"
+              autoComplete="family-name"
+              value={form.lastName}
+              onChange={handleChange}
+              aria-invalid={Boolean(errors.lastName)}
+              aria-describedby={errors.lastName ? "lastName-error" : undefined}
+            />
+
+            {errorFor("lastName")}
+          </div>
+
+          {/* DATE OF BIRTH */}
+          <div className="form-field">
+            <label htmlFor="dateOfBirth">Date of birth</label>
+
+            <input
+              id="dateOfBirth"
+              name="dateOfBirth"
+              type="date"
+              autoComplete="bday"
+              value={form.dateOfBirth}
+              onChange={handleChange}
+              aria-invalid={Boolean(errors.dateOfBirth)}
+              aria-describedby={
+                errors.dateOfBirth ? "dateOfBirth-error" : undefined
+              }
+            />
+
+            {errorFor("dateOfBirth")}
+          </div>
+
+          {/* SUBMIT BUTTON */}
+          <button
+            type="submit"
+            className="eligibility-submit"
+            disabled={submitting}
+          >
+            {submitting ? "Checking..." : "Check eligibility"}
+          </button>
+        </form>
+
+        {/* ERROR MESSAGE */}
+        {submitError && (
+          <p className="status-message status-error" role="alert">
+            {submitError}
+          </p>
+        )}
+
+        {/* ELIGIBILITY RESULT */}
+        {result && (
+          <div
+            className={`status-message status-${result.status}`}
+            role="status"
+            aria-live="polite"
+          >
+            <strong>
+              {result.status === "verified" && "Verified"}
+              {result.status === "pending-review" && "Pending manual review"}
+              {result.status === "not-eligible" && "Not currently eligible"}
+            </strong>
+
+            <p>{result.message}</p>
+          </div>
+        )}
+      </section>
+    </div>
   );
 }
