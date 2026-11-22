@@ -96,7 +96,7 @@ useEffect(() => {
                     <input type ="text" placeholder = "Search RePlate" value = {searchText} onChange = {(e) => setSearchText(e.target.value)}/>
                 </form>  
             </nav>
-
+{/*Displayed Food Listings*/}
             <section className = "recipient-food-section">
                 <h2 className = "food-section-title">Available Food Donations</h2>
 
@@ -122,9 +122,9 @@ useEffect(() => {
                                 type = "button"
                                 className = "request-food-button"
                                 onClick = {() => {
-                                    setSelctedLisiting(listing);
-                                    setRequestedMethofd("pickup");
-                                }} > Request Food
+                                    setSelectedListing(listing);
+                                    setRequestMethod("pickup");
+                                }}>Request Food
                                 </button>
                             </div>
                         </div>
@@ -135,8 +135,70 @@ useEffect(() => {
                             <p>Currently no available food.</p>
                         )}
             </section>
+{/*Request Food Window */}
 
-        
+            {selectedListing && (
+                <div
+                className = "request-window-overlay"
+                onClick = {() => setSelectedListing(null)}>
+{/*Request heading and close button*/}
+                    <div
+                    className = "request-window"
+                    onClick = {(e) => e.stopPropagation()}>
+                        <button
+                        type = "button"
+                        className = "close-request-window"
+                        onClick = {() => setSelectedListing(null)}> &times;
+                        </button>
+
+                        <h2>Request Food</h2>
+                        <p className = "request-subtitle">Review your food request</p>
+
+                        {selectedListing.image && (
+                            <img
+                            src = {selectedListing.image} alt = {selectedListing.foodName} className = "request-window-image"/> 
+                        )}
+{/*Sected food information and pickup/delivery options */}
+
+                        <div className = "request-food-summary">
+                            <h3>{selectedListing.foodName}</h3>
+                            <p>{selectedListing.description}</p>
+                            <p>Available Quantity: {selectedListing.quantity}</p>
+                            <p>Pickup Start: {formatPickupTime(selectedListing.pickupStartTime)}</p>
+                            <p>Pickup End: {formatPickupTime(selectedListing.pickupEndTime)}</p>
+                        </div>
+
+                        <div className="request-method-options">
+                            <button
+                            type = "button"
+                            className = {requestMethod === "pickup" ? "selected" : ""}
+                            onClick={() => setRequestMethod("pickup")}>Pickup
+                            </button>
+
+                            <button
+                            type = "button"
+                            disabled
+                            title = "Delivery eligibility needs to be verified">Free Delivery
+                            </button> 
+                        </div>
+
+                        <p className = "delivery-note">Free delivery is available to eligible verified recipients.</p> 
+{/*Confirm food request and cancellation note */}
+                        <div className = "request-total">
+                            <span>Total</span>
+                            <strong>FREE</strong>
+                        </div>
+
+                        <button
+                        type = "button"
+                        className = "confirm-request-button"
+                        disabled>Confirm Food Request  
+                        </button>
+
+                        <p className = "request-cancel-note">You can cancel an eligible request later.</p>
+                    </div>
+                </div>
+            )}
         </main>
     );
 }
