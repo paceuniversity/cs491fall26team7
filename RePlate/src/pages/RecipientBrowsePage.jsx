@@ -4,6 +4,19 @@ import {collection, query, where, onSnapshot } from "firebase/firestore";
 import {onAuthStateChanged } from "firebase/auth";
 import "./RecipientBrowsePage.css"; 
 
+function formatPickupTime(dataTime) {
+    if(!dataTime) return "Not specified";
+
+    return new Date(dataTime).toLocaleString("en-US", {
+        weekday: "long",
+        month: "long",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit"
+    });
+}
+ 
+
 export default function RecipientBrowsePage() {
     const [deliveryMode, setDeliveryMode] = useState("pickup");
     const [location, setLocation] = useState("");
@@ -11,6 +24,8 @@ export default function RecipientBrowsePage() {
     const [newLocation, setNewLocation] = useState("");
     const [searchText, setSearchText] = useState("");
     const [listings, setListings] = useState ([]);
+    const [selectedListing, setSelectedListing] = useState(null);
+    const [requestMethod, setRequestMethod] = useState("pickup");
 
 // Connect to firebase to display food listings 
 
@@ -81,9 +96,9 @@ useEffect(() => {
                     <input type ="text" placeholder = "Search RePlate" value = {searchText} onChange = {(e) => setSearchText(e.target.value)}/>
                 </form>  
             </nav>
-
+{/*Displayed Food Listings*/}
             <section className = "recipient-food-section">
-                <h2> Available Food</h2>
+                <h2 className = "food-section-title">Available Food Donations</h2>
 
                 <div className = "recipient-food-grid">
                     {listings .filter((listing) => 
@@ -101,8 +116,16 @@ useEffect(() => {
                                 <h3>{listing.foodName}</h3>
                                 <p>Quantity: {listing.quantity}</p>
                                 <p>{listing.description}</p>
-                                <p>Pickup Start: {listing.pickupStartTime}</p>
-                                <p>Pickup End: {listing.pickupEndTime}</p>
+                                <p>Pickup Start: {formatPickupTime(listing.pickupStartTime)}</p>
+                                <p>Pickup End: {formatPickupTime(listing.pickupEndTime)}</p>
+                                <button
+                                type = "button"
+                                className = "request-food-button"
+                                onClick = {() => {
+                                    setSelectedListing(listing);
+                                    setRequestMethod("pickup");
+                                }}>Request Food
+                                </button>
                             </div>
                         </div>
                     ))}
@@ -112,8 +135,70 @@ useEffect(() => {
                             <p>Currently no available food.</p>
                         )}
             </section>
+{/*Request Food Window */}
 
-        
+            {selectedListing && (
+                <div
+                className = "request-window-overlay"
+                onClick = {() => setSelectedListing(null)}>
+{/*Request heading and close button*/}
+                    <div
+                    className = "request-window"
+                    onClick = {(e) => e.stopPropagation()}>
+                        <button
+                        type = "button"
+                        className = "close-request-window"
+                        onClick = {() => setSelectedListing(null)}> &times;
+                        </button>
+
+                        <h2>Request Food</h2>
+                        <p className = "request-subtitle">Review your food request</p>
+
+                        {selectedListing.image && (
+                            <img
+                            src = {selectedListing.image} alt = {selectedListing.foodName} className = "request-window-image"/> 
+                        )}
+{/*Sected food information and pickup/delivery options */}
+
+                        <div className = "request-food-summary">
+                            <h3>{selectedListing.foodName}</h3>
+                            <p>{selectedListing.description}</p>
+                            <p>Available Quantity: {selectedListing.quantity}</p>
+                            <p>Pickup Start: {formatPickupTime(selectedListing.pickupStartTime)}</p>
+                            <p>Pickup End: {formatPickupTime(selectedListing.pickupEndTime)}</p>
+                        </div>
+
+                        <div className="request-method-options">
+                            <button
+                            type = "button"
+                            className = {requestMethod === "pickup" ? "selected" : ""}
+                            onClick={() => setRequestMethod("pickup")}>Pickup
+                            </button>
+
+                            <button
+                            type = "button"
+                            disabled
+                            title = "Delivery eligibility needs to be verified">Free Delivery
+                            </button> 
+                        </div>
+
+                        <p className = "delivery-note">Free delivery is available to eligible verified recipients.</p> 
+{/*Confirm food request and cancellation note */}
+                        <div className = "request-total">
+                            <span>Total</span>
+                            <strong>FREE</strong>
+                        </div>
+
+                        <button
+                        type = "button"
+                        className = "confirm-request-button"
+                        disabled>Confirm Food Request  
+                        </button>
+
+                        <p className = "request-cancel-note">You can cancel an eligible request later.</p>
+                    </div>
+                </div>
+            )}
         </main>
     );
 }
