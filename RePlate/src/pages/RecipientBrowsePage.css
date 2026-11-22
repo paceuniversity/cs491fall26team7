@@ -60,20 +60,19 @@
     font-size: 15px;
     font-weight: bold;
     cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    transition: 0.3s ease;
 }
 
  .location-button:hover {
     background: rgb(26, 120, 120);
- }
-
- .location-button {
-    display: flex;
-    align-items: center;
-    gap: 7px;
+    transform: translateY(-1px);
  }
 
 .location-button i {
-    font-size: 22px;
+    font-size: 18px;
 }
 
 /* Search bar */

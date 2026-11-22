@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import {useState, useEffect, useRef} from "react";
 import { auth, db } from "../firebase";
 import {collection, query, where, onSnapshot } from "firebase/firestore";
 import {onAuthStateChanged } from "firebase/auth";
@@ -26,6 +26,16 @@ export default function RecipientBrowsePage() {
     const [listings, setListings] = useState ([]);
     const [selectedListing, setSelectedListing] = useState(null);
     const [requestMethod, setRequestMethod] = useState("pickup");
+    const [selectedPlace, setSelectedPlace] = useState(null);
+    const autocompleteContainerRef = useRef(null);
+    const [addressSuggestions, setAddressSuggestions] = useState([]);
+
+    const handleConfirmLocation = () => {
+        if (!selectedPlace) return;
+
+        setLocation(selectedPlace.formattedAddress);
+        setShowLocationInput(false);
+    };
 
 // Connect to firebase to display food listings 
 
@@ -57,6 +67,38 @@ useEffect(() => {
     };
 }, []);
 
+useEffect(() => {
+    if (newLocation.trim().length < 3) {
+        setAddressSuggestions([]);
+        return;
+    }
+
+    const controller = new AbortController();
+
+    const timer = setTimeout(async () => {
+        try {
+            const response = await fetch(
+                `https://photon.komoot.io/api/?q=${encodeURIComponent(newLocation)}&limit=5&lang=en&countrycode=US`,
+                { signal: controller.signal }
+            );
+
+            const data = await response.json();
+            setAddressSuggestions(data.features || []);
+
+        } catch (error) {
+            if (error.name !== "AbortError") {
+                console.error("Address search error:", error);
+            }
+        }
+    }, 400);
+
+    return () => {
+        clearTimeout(timer);
+        controller.abort();
+    };
+}, [newLocation]);
+
+
 {/* Nav Bar and Logo */}
     return (
         <main className="recipient-browse-page">
@@ -79,14 +121,89 @@ useEffect(() => {
                 </div>
 
 {/* Set Location button */}
+                <div className = "location-container">
                     <button
-                        type = "button"
-                        className = "location-button"
-                        onClick = {() => setShowLocationInput(!showLocationInput)}>
-                        
-                        <i className="bi bi-geo-alt-fill"></i> Set Location
+                    type = "button"
+                    className = "location-button"
+                    onClick = {() => setShowLocationInput(!showLocationInput)}>
+                        <i className = "bi bi-geo-alt-fill"></i>
+                        {location || "Set Location"}
                     </button>
 
+                    {location && (
+                        <button
+                        type = "button"
+                        className = "update-location-button"
+                        onClick = {() => setShowLocationInput(true)}>Update Location
+                        </button>
+                    )}
+
+                    {showLocationInput && (
+                        <div className = "location-popup">
+                            <h3>Set Your Location</h3>
+                            <p>Enter your address to find food donations near you</p>
+                            
+                            <div className = "address-search">
+                                <i className = "bi bi-search"></i> 
+
+                                <input
+                                type = "text"
+                                placeholder = "Search for an address"
+                                value = {newLocation}
+                                onChange={(e) => setNewLocation(e.target.value)}
+                                />
+                            </div>
+                            
+                            <div className = "address-suggestions">
+                                {addressSuggestions.map((place, index) => {
+                                    const properties = place.properties;
+
+                                    const streetAddress = [properties.housenumber, 
+                                        properties.street].filter(Boolean).join(" ") || properties.name;
+
+                                    const fullAddress = [streetAddress,
+                                        properties.district || properties.suburb || properties.city, 
+                                        properties.state,
+                                        properties.postcode,
+                                        properties.country].filter(Boolean).join(", ");
+                                    return (
+                                        <button
+                                            type = "button"
+                                            key = {index}
+                                            className = "address-suggestion"
+                                            onClick = {() => {
+                                                const apartment = newLocation.match(/\b(?:apt|apartment|unit|#)\s*[\w-]+/i);
+
+                                                setSelectedPlace ({
+                                                    formattedAddress: apartment? `${fullAddress}, ${apartment[0]}` : fullAddress,
+                                                    latitude: place.geometry.coordinates[1],
+                                                    longitude:place.geometry.coordinates[0]
+                                                });
+
+                                                setAddressSuggestions([]);
+                                            }}>{fullAddress}
+                                        </button>
+                                    );
+                                })}
+
+                            </div>
+
+                            {selectedPlace && (
+                                <div className = "selected-address">
+                                    <i className = "bi bi-geo-alt-fill"></i>
+                                    <span>{selectedPlace.formattedAddress}</span>
+                                </div>
+                            )}
+
+                            <button
+                            type = "button"
+                            className = "confirm-location-button"
+                            disabled = {!selectedPlace}
+                            onClick = {handleConfirmLocation}>Confirm Location 
+                            </button>
+                            </div>
+                     )}
+                </div>
 {/* Search Bar */}
                 <form className = "search-bar" onSubmit = {(e) => {
                     e.preventDefault();
