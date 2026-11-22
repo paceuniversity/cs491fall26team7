@@ -1,0 +1,134 @@
+.manual-review-section {
+  margin: 35px 0;
+  padding: 30px;
+  background: #ffffff;
+  border: 1px solid #e7eee3;
+  border-radius: 20px;
+  box-shadow: 0 8px 30px rgba(49, 83, 55, 0.07);
+}
+
+.manual-review-header {
+  margin-bottom: 25px;
+}
+
+.manual-review-header h2 {
+  color: #2d4b37;
+  font-size: 24px;
+  margin-bottom: 8px;
+}
+
+.manual-review-header p {
+  color: #829084;
+  font-size: 14px;
+}
+
+.review-list {
+  display: grid;
+  gap: 18px;
+}
+
+.review-card {
+  padding: 24px;
+  background: #f8fcf9;
+  border: 1px solid #dce7d9;
+  border-radius: 14px;
+}
+
+.review-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.review-card h3 {
+  color: #2d4b37;
+  font-size: 18px;
+  margin: 0;
+}
+
+.review-card p {
+  color: #52665a;
+  font-size: 14px;
+  margin: 8px 0;
+}
+
+.review-badge {
+  background: #fff4d6;
+  color: #977019;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.review-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+#root .approve-button,
+#root .reject-button {
+  padding: 11px 22px;
+  border: none;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#root .approve-button {
+  background: #17c59c;
+  color: white;
+}
+
+#root .approve-button:hover:not(:disabled) {
+  background: #0fa983;
+}
+
+#root .reject-button {
+  background: #fff0ef;
+  color: #b94b47;
+  border: 1px solid #f5d4d1;
+}
+
+#root .reject-button:hover:not(:disabled) {
+  background: #fce0de;
+}
+
+#root .approve-button:disabled,
+#root .reject-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.review-error {
+  color: #b94b47;
+  margin-bottom: 15px;
+}
+
+.review-success {
+  color: #287b60;
+  margin-bottom: 15px;
+}
+
+.no-applications {
+  padding: 25px;
+  background: #f6faf7;
+  border-radius: 12px;
+  color: #829084;
+  text-align: center;
+}
+
+@media (max-width: 600px) {
+  .manual-review-section {
+    padding: 20px;
+  }
+
+  .review-actions {
+    flex-direction: column;
+  }
+}
