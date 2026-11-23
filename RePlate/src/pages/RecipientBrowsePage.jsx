@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import {useState, useEffect, useRef} from "react";
 import { auth, db } from "../firebase";
-import {collection, query, where, onSnapshot } from "firebase/firestore";
+import {collection,query,where,onSnapshot,doc,getDoc,updateDoc,deleteField,serverTimestamp} from "firebase/firestore";
 import {onAuthStateChanged } from "firebase/auth";
 import "./RecipientBrowsePage.css"; 
 
@@ -17,15 +17,83 @@ function formatPickupTime(dataTime) {
 }
  
 
-export default function RecipientBrowsePage() {
+export default function RecipientBrowsePage({profile}) {
     const [deliveryMode, setDeliveryMode] = useState("pickup");
     const [location, setLocation] = useState("");
+    const [locationPrimary, setLocationPrimary] = useState("");
+    const [locationSecondary, setLocationSecondary] = useState("");
     const [showLocationInput, setShowLocationInput] = useState(false);
     const [newLocation, setNewLocation] = useState("");
     const [searchText, setSearchText] = useState("");
     const [listings, setListings] = useState ([]);
     const [selectedListing, setSelectedListing] = useState(null);
     const [requestMethod, setRequestMethod] = useState("pickup");
+    const [selectedPlace, setSelectedPlace] = useState(null);
+    const [addressSuggestions, setAddressSuggestions] = useState([]);
+    const [apartment, setApartment] = useState("");
+
+    useEffect(() => {
+        const loadLocation = async () => {
+            if (!profile?.uid) return;
+
+            try {
+                const userDoc = await getDoc(doc(db, "users", profile.uid));
+    
+
+            if (userDoc.exists() && userDoc.data().location) {
+                const savedLocation = userDoc.data().location;
+
+                setLocation(savedLocation.formattedAddress);
+                const parts = savedLocation.formattedAddress.split(",").map(part => part.trim());
+
+                setLocationPrimary(parts[0] || "");
+                setLocationSecondary(parts.slice(1, 3).join(", "));
+                setNewLocation(savedLocation.formattedAddress);
+                setApartment(savedLocation.apartment || "");
+
+                setSelectedPlace({
+                    formattedAddress: savedLocation.formattedAddress,
+                    latitude: savedLocation.latitude,
+                    longitude: savedLocation.longitude 
+                });
+            }
+        } catch (error) {
+            console.error("Error loading saved location:", error);
+        }
+    };
+
+    loadLocation();
+}, [profile?.uid]);
+    
+const handleConfirmLocation = async () => {
+    if (!selectedPlace || !profile?.uid) return;
+
+    const fullAddress = apartment.trim()
+        ? `${selectedPlace.formattedAddress}, ${apartment.trim()}`
+        : selectedPlace.formattedAddress;
+
+    try {
+        await updateDoc(doc(db, "users", profile.uid), {
+            location: {
+                formattedAddress: selectedPlace.formattedAddress,
+                apartment: apartment.trim(),
+                latitude: selectedPlace.latitude,
+                longitude: selectedPlace.longitude
+            },
+            locationUpdatedAt: serverTimestamp()
+        });
+
+        setLocation(fullAddress);
+        setShowLocationInput(false);
+
+    } catch (error) {
+        console.error("Error saving location:", error);
+    }
+};
+
+    
+
+        
 
 // Connect to firebase to display food listings 
 
@@ -57,6 +125,39 @@ useEffect(() => {
     };
 }, []);
 
+useEffect(() => {
+    if (newLocation.trim().length < 3) {
+        setAddressSuggestions([]);
+        return;
+    }
+
+    const controller = new AbortController();
+
+    const timer = setTimeout(async () => {
+        try {
+            const response = await fetch(
+                `https://photon.komoot.io/api/?q=${encodeURIComponent(newLocation)}&limit=5&lang=en&countrycode=US`,
+                { signal: controller.signal }
+            );
+
+            const data = await response.json();
+            setAddressSuggestions(data.features || []);
+
+        } catch (error) {
+            if (error.name !== "AbortError") {
+                console.error("Address search error:", error);
+            }
+        }
+    }, 400);
+
+    return () => {
+        clearTimeout(timer);
+        controller.abort();
+    };
+}, [newLocation]);
+
+
+
 {/* Nav Bar and Logo */}
     return (
         <main className="recipient-browse-page">
@@ -78,15 +179,152 @@ useEffect(() => {
                     </button>
                 </div>
 
+
 {/* Set Location button */}
+                <div className = "location-container">
                     <button
-                        type = "button"
-                        className = "location-button"
-                        onClick = {() => setShowLocationInput(!showLocationInput)}>
-                        
-                        <i className="bi bi-geo-alt-fill"></i> Set Location
+                    type = "button"
+                    className = {location ? "location-button location-set" : "location-button"}
+                    onClick = {() => setShowLocationInput(!showLocationInput)}>
+                        <i className = "bi bi-geo-alt"></i>
+                        {location ? (  <> 
+                            <span className = "location-text">
+                                <strong>{locationPrimary}</strong>
+                                <small>{locationSecondary}</small>
+                            </span> 
+                            <i className = "bi bi-chevron-down location-arrow"></i>
+                            </>
+                            
+                        ) : (
+                                "Set Location"
+                        )}
                     </button>
 
+                    {showLocationInput && (
+                        <div className = "location-popup-overlay" onClick ={() =>
+                            setShowLocationInput(false)}>
+                                <div className = "location-popup" onClick = {(e) => e.stopPropagation()}>
+                        
+                            <h3>Set Your Location</h3>
+                            <p>Enter your address to find food donations near you</p>
+
+                            <div className = "address-search">
+                                <i className = "bi bi-search"></i> 
+
+                                <input
+                                type = "text"
+                                placeholder = "Search for an address"
+                                value = {newLocation}
+                                onChange={(e) => {setNewLocation(e.target.value);
+                                    setSelectedPlace(null);
+                                }}
+                                />
+                            </div>
+
+                            <div className = "apartment-input">
+                                <input
+                                type = "text"
+                                placeholder = "Apartment or Suite (optional)"
+                                value = {apartment}
+                                onChange = {(e) => setApartment(e.target.value)}/>
+                            </div>
+                            
+                            
+                            <div className = "address-suggestions">
+                                {addressSuggestions.map((place, index) => {
+                                    const properties = place.properties;
+
+                                    const fullAddress = [
+                                        properties.housenumber && properties.street
+                                            ? `${properties.housenumber} ${properties.street}`
+                                            : properties.name || properties.housenumber || properties.street,
+                                        properties.district || properties.suburb || properties.city || properties.county,
+                                        properties.state,
+                                        properties.postcode,
+                                        properties.country
+                                    ].filter(Boolean).join(", ");
+
+                                    return (
+                                        <button
+                                            type = "button"
+                                            key = {index}
+                                            className = "address-suggestion"
+                                            onClick = {() => {
+                                                setNewLocation(fullAddress);
+
+                                                const street = properties.housenumber && properties.street ?
+                                                `${properties.housenumber} ${properties.street}` :
+                                                properties.name || properties.housenumber || properties.street || "";
+
+                                                const area = properties.district || properties.suburb || properties.city || properties.county || "";
+
+                                                setLocationPrimary(street || area);
+
+                                                setLocationSecondary(
+                                                    street ? [area, properties.state].filter(Boolean).join(", ") :
+                                                    [properties.state, properties.country].filter(Boolean).join(", ")
+                                                );
+                                                
+                                                setSelectedPlace ({
+                                                    formattedAddress: fullAddress,
+                                                    latitude: place.geometry.coordinates[1],
+                                                    longitude: place.geometry.coordinates[0]
+                                                });
+
+                                                setAddressSuggestions([]);
+                                            }}>{fullAddress}
+                                        </button>
+                                    );
+                                })}
+
+                            </div>
+
+                            {selectedPlace && (
+                                <div className = "selected-address">
+                                    <i className = "bi bi-geo-alt-fill"></i>
+                                    <span>{selectedPlace.formattedAddress}
+                                        {apartment.trim() && `, ${apartment.trim()}`}
+                                    </span>
+                                </div>
+                            )}
+
+                            {location && (
+                                <button
+                                type = "button"
+                                className = "clear-location-button"
+                                onClick={async () => {
+                                    try {
+                                        if (profile?.uid) {
+                                            await updateDoc(doc(db, "users", profile.uid), {
+                                                location: deleteField(),
+                                                locationUpdatedAt: serverTimestamp()
+                                            });
+                                        }
+                                    
+                                        setLocation("");
+                                        setLocationPrimary("");
+                                        setLocationSecondary("");
+                                        setNewLocation("");
+                                        setApartment("");
+                                        setSelectedPlace(null);
+                                        setAddressSuggestions([]);
+                                    } catch (error) {
+                                        console.error("Error clearing location:", error);
+                                    }
+                                }}>Clear 
+                                </button>
+                            )}
+
+                            <button
+                            type = "button"
+                            className = "confirm-location-button"
+                            disabled = {!selectedPlace}
+                            onClick = {handleConfirmLocation}>{location ? "Update Location" : "Confirm Location"}
+                            </button>
+                            </div>
+                        </div>
+                     )}
+                </div>
 {/* Search Bar */}
                 <form className = "search-bar" onSubmit = {(e) => {
                     e.preventDefault();
