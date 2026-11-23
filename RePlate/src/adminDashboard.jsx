@@ -5,7 +5,7 @@ import VolunteerApproval from "./pages/VolunteerApproval";
 import ManualEligibilityReview from "./pages/ManualEligibilityReview";
 import "./AdminDashboard.css";
 
-function AdminDashboard() {
+function AdminDashboard({ setPage }) {
   const [users, setUsers] = useState([]);
   const [activeTab, setActiveTab] = useState("overview");
   const [search, setSearch] = useState("");
