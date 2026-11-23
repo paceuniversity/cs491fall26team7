@@ -89,9 +89,12 @@ xychart-beta
     title "Sprint 2 Planned vs. Actual Burndown"
     x-axis ["11/04", "11/11", "11/15", "11/21", "11/23"]
     y-axis "Remaining story points" 0 --> 91
-    line [91, 57, 38, 10, 0]
+    line [91, 68, 45, 22, 0]
     line [91, 68, 63, 50, 27]
 ```
+
+- **Blue line:** Planned burndown
+- **Green line:** Actual burndown
 Burndown milestones:
 - **November 2:** Sprint 1 ended with all Sprint 1 stories complete.
 - **November 4:** The team selected 21 Sprint 2 stories totaling 91 points.
