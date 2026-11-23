@@ -59,27 +59,28 @@ This work crossed the original story/file assignments and helped integrate Jarin
 ![RePlate home page hero](https://github.com/paceuniversity/cs491fall26team7/blob/main/sprint1_images/sprint2_images/1.png)
 ![RePlate role selection](https://github.com/paceuniversity/cs491fall26team7/blob/main/sprint1_images/sprint2_images/2.png)
 ### Accessibility and delivery preferences
-![Accessibility preference options](sprint2_images/sprint2-accessibility-preferences-options.png)
-![Accessibility preference instructions](sprint2_images/sprint2-accessibility-preferences-form.png)
+![Accessibility preference options](https://github.com/paceuniversity/cs491fall26team7/blob/main/sprint1_images/sprint2_images/3.png)
+![Accessibility preference instructions](https://github.com/paceuniversity/cs491fall26team7/blob/main/sprint1_images/sprint2_images/4.png)
 
 ### Account registration and login
-![Volunteer registration](sprint2_images/sprint2-volunteer-registration.png)
-![Business registration](sprint2_images/sprint2-business-registration.png)
-![Business registration form](sprint2_images/sprint2-business-registration-form.png)
-![Recipient registration](sprint2_images/sprint2-recipient-registration.png)
-![Login page](sprint2_images/sprint2-login.png)
+![Volunteer registration](https://github.com/paceuniversity/cs491fall26team7/blob/main/sprint1_images/sprint2_images/4.png)
+![Business registration](https://github.com/paceuniversity/cs491fall26team7/blob/main/sprint1_images/sprint2_images/5.png)
+![Business registration form](https://github.com/paceuniversity/cs491fall26team7/blob/main/sprint1_images/sprint2_images/6.png)
+![Recipient registration](https://github.com/paceuniversity/cs491fall26team7/blob/main/sprint1_images/sprint2_images/7.png)
+![Login page](https://github.com/paceuniversity/cs491fall26team7/blob/main/sprint1_images/sprint2_images/8.png)
 
 ### Eligibility verification
-![Eligibility verification](sprint2_images/sprint2-eligibility-verification.png)
+![Eligibility verification](https://github.com/paceuniversity/cs491fall26team7/blob/main/sprint1_images/sprint2_images/9.png)
 ### Recipient and business workflows
-![Available food donations](sprint2_images/sprint2-available-food-donations.png)
-![Food listings](sprint2_images/sprint2-food-listings.png)
+![Available food donations](https://github.com/paceuniversity/cs491fall26team7/blob/main/sprint1_images/sprint2_images/10.png)
+![Food listings](https://github.com/paceuniversity/cs491fall26team7/blob/main/sprint1_images/sprint2_images/11.png)
 
 ### Administration
-![Admin dashboard overview](sprint2_images/sprint2-admin-dashboard-overview.png)
-![Admin volunteer approvals](sprint2_images/sprint2-admin-volunteer-approvals.png)
-![Admin eligibility reviews](sprint2_images/sprint2-admin-eligibility-reviews.png)
-![Admin incident reports](sprint2_images/sprint2-admin-incident-reports.png)
+![Admin dashboard overview](https://github.com/paceuniversity/cs491fall26team7/blob/main/sprint1_images/sprint2_images/12.png)
+![Admin volunteer approvals](https://github.com/paceuniversity/cs491fall26team7/blob/main/sprint1_images/sprint2_images/13.png)
+![Admin eligibility reviews](https://github.com/paceuniversity/cs491fall26team7/blob/main/sprint1_images/sprint2_images/14.png)
+![Admin incident reports](https://github.com/paceuniversity/cs491fall26team7/blob/main/sprint1_images/sprint2_images/15.png)
+![Admin incident reports](https://github.com/paceuniversity/cs491fall26team7/blob/main/sprint1_images/sprint2_images/16.png)
 
 
 ## Sprint burndown
