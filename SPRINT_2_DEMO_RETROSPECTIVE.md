@@ -56,8 +56,8 @@ This work crossed the original story/file assignments and helped integrate Jarin
 ## Application screenshots
 
 ### Home page
-![RePlate home page hero](sprint2_images/sprint2-home-hero.png)
-![RePlate role selection](sprint2_images/sprint2-home-role-selection.png)
+![RePlate home page hero]([sprint2_images/sprint2-home-hero.png](https://github.com/paceuniversity/cs491fall26team7/blob/main/sprint1_images/sprint2_images/1.png))
+![RePlate role selection](https://github.com/paceuniversity/cs491fall26team7/blob/main/sprint1_images/sprint2_images/2.png)
 ### Accessibility and delivery preferences
 ![Accessibility preference options](sprint2_images/sprint2-accessibility-preferences-options.png)
 ![Accessibility preference instructions](sprint2_images/sprint2-accessibility-preferences-form.png)
