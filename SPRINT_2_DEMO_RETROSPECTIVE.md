@@ -1,7 +1,7 @@
 # RePlate Sprint 2 Demo and Retrospective
 
-**Presentation date:** November 2, 2026  
-**Sprint result:** 8 of 8 planned stories completed; 28 of 28 planned story points completed.
+**Presentation date:** November 23, 2026 
+**Sprint result:** 14 of 21 planned stories completed; 64 of 91 planned story points completed.
 
 ## Sprint goal
 
@@ -10,13 +10,13 @@ Deliver the RePlate MVP foundation with role-based account access, recipient eli
 ## Demo links
 
 - **Repository:** [paceuniversity/cs491fall26team7](https://github.com/paceuniversity/cs491fall26team7)
-- **Demo video:** [RePlate Demo](https://drive.google.com/file/d/12sOKukHS8RbTXmHlS5Hk1EZrvziGa7nL/view?usp=sharing)
+- **Demo video:** [RePlate Demo](https://drive.google.com/file/d/1LG239b58r6si6DdNU0ASK46CHxenUtQ3/view?usp=sharing)
 - **GitHub Insights:** [Contributors](https://github.com/paceuniversity/cs491fall26team7/graphs/contributors) | [Activity](https://github.com/paceuniversity/cs491fall26team7/activity)
 
 
 ## Stories planned versus implemented
-- **Planned points:** 28 points
-- **Completed points:** 28 points
+- **Planned points:** 91 points
+- **Completed points:** 64 points
 
 ## Integration work and team collaboration
 
@@ -24,20 +24,27 @@ During final integration, Sophia connected recipient registration with the eligi
 
 This work crossed the original story/file assignments and helped integrate Jarin’s registration work with the eligibility-verification feature.
 
-### Completed — 8 stories, 28 points
+### Completed — 14 stories, 64 points
 
-- **US01 — 3 points:** Recipient account registration.
-- **US02 — 3 points:** Login and authentication.
-- **US03 — 5 points:** Recipient eligibility verification using synthetic records, with the result saved for the authenticated recipient.
-- **US04 — 3 points:** Accessibility and delivery preferences, with validation and authorized persistence.
-- **US14 — 3 points:** Business account registration.
-- **US15 — 5 points:** Create surplus-food listings.
-- **US16 — 3 points:** Edit and remove surplus-food listings.
-- **US18 — 3 points:** Volunteer account registration is complete. The form and validation exist, that is stored inside Firestore.
+	                      
+- **US13 — 5 points:** Recipient Notifications.
+- **US23 — 5 points:** Manual Eligibility Review.
+- **US25 — 5 points:** Admin Account and Dashboard.
+- **US30 — 5 points:** Review Reported Incidents.
+- **US36 — 3 points:** Password Recovery.
+- **US19 — 5 points:** View Delivery Opportunities.
+- **US20 — 5 points:** Accept Delivery Request.
+- **US22 — 3 points:** Update Delivery Status.
+- **US05 — 5 points:** Find Nearby Food.
+- **US08 — 5 points:** Request free Food.
+- **US09 — 5 points:** Request Free Delivery.
+- **US24 — 5 points:** Volunteer Verification.
+- **US26 — 5 points:** In-Home Delivery Training.
+- **US12 - 3 points:** Adjustable Text Size.
 
-### Carryover — 0 points
+### Carryover — 27 points
 
-**Sprint velocity: 28 completed story points.**
+**Sprint velocity: 64 completed story points.**
 
 ## Application screenshots
 
