@@ -116,20 +116,20 @@ seven stories for the next sprint.
 - Add accessible labels, keyboard support, validation, and useful feedback.
 - Keep using Firebase for shared authentication and persistent application data.
 - Communicate dependencies and blockers during scrum meetings.
-- 
+  
 ### Start doing
 - Define shared Firestore collections, field names, and security rules before implementation.
 - Use a Definition of Done requiring integration, tests, responsive styling, and verified acceptance criteria.
 - Integrate dependent stories earlier instead of waiting until the final days.
 - Add continuous integration for tests, ESLint, and production builds.
 - Prepare shared demo accounts and test data before the retrospective.
-- 
+  
 ### Stop doing
 - Stop treating UI placeholders or partially integrated behavior as completed stories.
 - Stop postponing Firebase rules, shared data contracts, and end-to-end testing.
 - Stop making large last-minute styling and integration changes.
 - Stop assuming unfinished work can be absorbed without affecting Sprint 3.
-- 
+  
 ## Product backlog evolution
 - The initial requirements contained 22 functional stories.
 - Peer feedback exposed missing administrative, verification, training, safety, privacy, and reliability needs.
