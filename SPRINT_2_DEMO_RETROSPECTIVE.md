@@ -18,12 +18,6 @@ Deliver the RePlate MVP foundation with role-based account access, recipient eli
 - **Planned points:** 91 points
 - **Completed points:** 64 points
 
-## Integration work and team collaboration
-
-During final integration, Sophia connected recipient registration with the eligibility-verification workflow. She updated `Register.jsx`, `eligibility.js`, and `EligibilityVerification.jsx` so registered recipients can use the new verification process.
-
-This work crossed the original story/file assignments and helped integrate Jarin’s registration work with the eligibility-verification feature.
-
 ### Completed — 14 stories, 64 points
 
 	                      
