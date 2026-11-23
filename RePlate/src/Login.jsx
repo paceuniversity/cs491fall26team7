@@ -38,6 +38,13 @@ function Login({ setPage }) {
         setPage("business-dashboard");
       } else if (userData.role === "recipient") {
         setPage("browse");
+      } else if (userData.role === "volunteer") {
+        // US26: volunteers finish training first, then see deliveries
+        setPage(
+          userData.trainingCompleted ? "volunteer-deliveries" : "volunteer-training",
+        );
+      } else {
+        setPage("home");
       }
     } catch (error) {
       setError(error.message);

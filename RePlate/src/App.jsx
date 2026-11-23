@@ -18,8 +18,11 @@ import AdminRoute from "./adminRoute";
 import VolunteerDeliveries from "./pages/VolunteerDeliveries";
 import AccountSettings from "./pages/AccountSettings";
 import ForgotPassword from "./pages/ForgotPassword";
+import VolunteerTraining from "./pages/VolunteerTraining";
+import { applyTextSize, loadSavedSize } from "./components/textSize";
 
 // US12: apply the user's saved text size as soon as the app starts
+applyTextSize(loadSavedSize());
 
 function App() {
   // Which page is showing: "login", "register", "food", "business", or "volunteer"
@@ -66,6 +69,16 @@ function App() {
       )}
       {page === "account-settings" && profile && (
         <AccountSettings profile={profile} setPage={setPage} />
+      )}
+
+      {/* US26: volunteer training, opened from Account Settings */}
+      {page === "volunteer-training" && (
+        <VolunteerTraining
+          profile={profile}
+          onComplete={() =>
+            setProfile((current) => ({ ...current, trainingCompleted: true }))
+          }
+        />
       )}
 
       {page === "preferences" && (
