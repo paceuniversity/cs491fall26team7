@@ -6,6 +6,10 @@ import "../Register.css";
 // before they can accept deliveries.
 const SECTIONS = [
   {
+    title: "Before you start",
+    text: "New volunteer accounts are reviewed by a RePlate administrator. You can accept deliveries only after an administrator approves your account and you pass this training.",
+  },
+  {
     title: "Food safety",
     text: "Pick up food during the listed pickup window. Keep cold food in an insulated bag or cooler, and never deliver food that looks or smells spoiled.",
   },
@@ -56,7 +60,7 @@ const QUESTIONS = [
   },
 ];
 
-export default function VolunteerTraining({ profile }) {
+export default function VolunteerTraining({ profile, onComplete }) {
   const [answers, setAnswers] = useState({});
   const [result, setResult] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -105,6 +109,7 @@ export default function VolunteerTraining({ profile }) {
       setSaving(true);
       try {
         await markTrainingCompleted(profile.uid, score);
+        onComplete?.();
       } catch {
         setError("Could not save your training result. Please try again.");
         setSaving(false);
