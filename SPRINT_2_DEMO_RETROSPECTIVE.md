@@ -86,9 +86,10 @@ This work crossed the original story/file assignments and helped integrate Jarin
 
 ```mermaid
 xychart-beta
-    title "Sprint 2 Remaining Story Points"
+    title "Sprint 2 Planned vs. Actual Burndown"
     x-axis ["11/04", "11/11", "11/15", "11/21", "11/23"]
-    y-axis "Remaining points" 0 --> 91
+    y-axis "Remaining story points" 0 --> 91
+    line [91, 57, 38, 10, 0]
     line [91, 68, 63, 50, 27]
 ```
 Burndown milestones:
