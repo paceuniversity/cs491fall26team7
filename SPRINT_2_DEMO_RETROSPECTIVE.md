@@ -129,8 +129,7 @@ seven stories for the next sprint.
 ## Product backlog evolution
 - The initial requirements contained 22 functional stories.
 - Peer feedback exposed missing administrative, verification, training, safety, privacy, and reliability needs.
-- The backlog expanded to 53 stories.
-- The current backlog contains US01–US39 as functional requirements and US40–US53 as non-functional requirements.
+- The backlog reduced to 37 user stories.
 - Sprint 2 selected 21 stories totaling 91 points from the expanded backlog.
 - Fourteen stories totaling 64 points moved to completed.
 - Seven stories totaling 27 points remain in the backlog for reprioritization:
@@ -141,7 +140,7 @@ seven stories for the next sprint.
   - US31 — Food Safety Information (3 points)
   - US34 — Cancel Food Request (3 points)
   - US39 — Availability Filters (3 points)
-- No new stories were added during Sprint 2; story statuses and priorities changed as implementation exposed integration dependencies.
+- No new stories were added during Sprint 2.
   
 ## GitHub contribution statistics
 For commits on `main` from November 4 through November 23, with each member's
