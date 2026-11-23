@@ -78,7 +78,7 @@ function App() {
 
       {page === "admin" && (
         <AdminRoute>
-          <AdminDashboard />
+          <AdminDashboard setPage={setPage} />
         </AdminRoute>
       )}
 
