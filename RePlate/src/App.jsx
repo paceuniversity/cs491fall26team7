@@ -52,7 +52,7 @@ function App() {
       {page === "login" && <Login setPage={setPage} />}
       {page === "register" && <Register setPage={setPage} />}
       {page === "business-dashboard" && <BusinessDashboard />}
-      {page === "browse" && <RecipientBrowsePage />}
+      {page === "browse" && <RecipientBrowsePage profile={profile} />}
       {page === "business" && <BusinessRegister setPage={setPage} />}
       {page === "volunteer" && <VolunteerRegister setPage={setPage} />}
       {page === "eligibility" && (

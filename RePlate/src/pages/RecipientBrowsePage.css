@@ -50,11 +50,15 @@
 
 /* Set Location button */
 
-.location-button {
+.location-container {
+    position: relative;
+    display: inline-block;
     margin-left: 60px;
+}
+
+.location-button {
     padding: 10px 22px;
     background: #0f766e;
-    border: none;
     border-radius: 25px;
     color: white;
     font-size: 15px;
@@ -66,13 +70,209 @@
     transition: 0.3s ease;
 }
 
- .location-button:hover {
-    background: rgb(26, 120, 120);
-    transform: translateY(-1px);
- }
+.location-button:hover {
+    background: #0f766e
+}
 
 .location-button i {
     font-size: 18px;
+}
+
+.location-button.location-set {
+    margin-left: 0;
+    padding: 6px;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    color: #0f766e;
+    box-shadow: none;
+}
+
+.location-button.location-set:hover {
+    background: transparent;
+    transform: none;
+}
+.location-button.location-set i {
+    color: #0f766e;
+    font-size: 21px;
+}
+
+.location-text {
+    display: flex;
+    flex-direction: column;
+    text-align: left;
+    line-height: 1.5;
+}
+
+.location-text strong {
+    color: #0f766e;
+    font-size: 17px;
+}
+.location-text small {
+    color: black;
+    font-size: 12px;
+}
+
+/*Location Window Popup */
+
+.location-popup {
+    position: fixed;
+    top: 100px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 340px;
+    max-width: calc(100vw - 30px);
+    box-sizing: border-box;
+    background: white;
+    border: 1px solid #e5e5e5;
+    border-radius: 16px;
+    padding: 20px;
+    box-shadow: 0 5px 20px rgba(0, 0, 0, 0.2);
+    z-index: 2000;
+}
+
+
+.location-popup h3 {
+    margin: 0 0 5px;
+    color: black;
+    font-size: 25px;
+    font-weight: 700;
+}
+
+.location-popup p {
+    margin: 0 0 20px;
+    color: grey;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.location-popup-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1999;
+    background: transparent;
+}
+
+.address-search {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 15px;
+    border: 1px solid rgb(187, 223, 219);
+    border-radius: 10px;
+    background: white;
+    margin-bottom: 12px;
+}
+
+.address-search i {
+    color: #0f766e;
+    font-size: 20px;
+}
+
+.address-search input {
+    width: 100%;
+    min-width: 0;
+    padding: 12px 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    font-size: 15px;
+}
+
+.apartment-input input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px 13px;
+    border: 1px solid rgb(187, 223, 219);
+    border-radius: 12px;
+    outline: none;
+    font-size: 15px;
+}
+
+.address-suggestions {
+    display: flex;
+    flex-direction: column;
+    margin-top: 6px;
+    max-height: 180px;
+    overflow-y: auto;
+}
+
+.address-suggestion {
+    width: 100%;
+    padding: 12px 12px;
+    border: none;
+    border-bottom: 1px solid whitesmoke;
+    color: rgb(42, 42, 42);
+    text-align: left;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.address-suggestion:hover {
+    background: #dddddd;
+}
+
+.selected-address {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    margin-top: 14px;
+    padding: 12px;
+    background: whitesmoke;
+    border-radius: 10px;
+    color: black;
+    font-size: 15px;
+}
+
+.selected-address i {
+    color: #0f766e;
+}
+
+.confirm-location-button {
+    width: 100%;
+    margin-top: 20px;
+    padding: 12px;
+    border: none;
+    border-radius: 10px;
+    background: #0f766e;
+    color: white;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.confirm-location-button:hover:not(:disabled){
+    background: #17c59c;
+}
+
+.confirm-location-button:disabled {
+    background: #a8c9c2;
+    cursor: not-allowed;
+}
+
+.location-arrow {
+    margin-left: 8px;
+    color: black;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.clear-location-button {
+    width: 100%;
+    margin-top: 12px;
+    padding: 10px;
+    border: 1px solid #0f766e;
+    border-radius: 10px;
+    background: white;
+    color: #0f766e;
+    font-size: 15px;
+    font-weight: 400;
+    cursor: pointer;
+}
+
+.clear-location-button:hover {
+    font-weight: 800;
 }
 
 /* Search bar */
