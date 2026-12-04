@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
-import Register from "./register.jsx";
+import Register from "./Register.jsx";
 import Login from "./Login";
 import BusinessDashboard from "./pages/BusinessDashboard.jsx";
 import BusinessRegister from "./pages/BusinessRegister";
