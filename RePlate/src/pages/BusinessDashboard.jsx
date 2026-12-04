@@ -1,8 +1,15 @@
 //User story 15: As a business, I want to publish available surplus food listinfs so that eligible recipients can request food before it goes to waste.
 //User story 16: As a business, I want to update or remove my food listings so that recipients only see food that is available.
+//User story 31: As a business, I want to provide food safety information so that recipients understand allergens and handling details.
 import { useEffect, useState } from "react";
 import { auth, db } from "../firebase";
 import {collection,addDoc,onSnapshot, query, where, updateDoc, deleteDoc, doc, serverTimestamp} from "firebase/firestore";
+import {
+  ALLERGENS,
+  EMPTY_FOOD_SAFETY,
+  validateFoodSafety,
+  describeAllergens,
+} from "../services/foodSafety";
 import "./BusinessDashboard.css";
 
 
@@ -52,6 +59,9 @@ export default function BusinessDashboard() {
     pickupEndTime: "",
   });
 
+  // US31: food safety fields (allergens, prepared date, handling notes)
+  const [safety, setSafety] = useState({ ...EMPTY_FOOD_SAFETY });
+
   const [errors, setErrors] = useState({});
   const [image, setImage] = useState(null); 
   const [imagePreview, setImagePreview] = useState("");
@@ -75,6 +85,23 @@ export default function BusinessDashboard() {
 
   function handleChange(e) {
     setForm({ ...form, [e.target.name]: e.target.value });
+  }
+
+  // US31: food safety field handlers
+  function handleSafetyChange(e) {
+    setSafety({ ...safety, [e.target.name]: e.target.value });
+  }
+
+  function toggleAllergen(allergen) {
+    const allergens = safety.allergens.includes(allergen)
+      ? safety.allergens.filter((a) => a !== allergen)
+      : [...safety.allergens, allergen];
+    setSafety({ ...safety, allergens });
+  }
+
+  function toggleNoAllergens(e) {
+    // "No major allergens" clears any selected allergens
+    setSafety({ ...safety, noAllergens: e.target.checked, allergens: [] });
   }
 
   function handleImageChange(e) {
@@ -102,8 +129,16 @@ export default function BusinessDashboard() {
   // Allows the user to add a new food listing or update an existing one, with validation.
   async function handleSubmit(e) {
     e.preventDefault();
-    const newErrors = validate(form);
+    const newErrors = { ...validate(form), ...validateFoodSafety(safety) };
     setErrors(newErrors);
+
+    // US31: safety information saved with every listing
+    const safetyFields = {
+      allergens: safety.allergens,
+      noAllergens: safety.noAllergens,
+      preparedDate: safety.preparedDate,
+      handlingNotes: safety.handlingNotes.trim(),
+    };
 
     if (Object.keys(newErrors).length === 0) {
       try {
@@ -114,6 +149,7 @@ export default function BusinessDashboard() {
             description: form.description,
             pickupStartTime: form.pickupStartTime,
             pickupEndTime: form.pickupEndTime,
+            ...safetyFields,
             image: imageData,
             status: "available",
             businessId: auth.currentUser.uid,
@@ -127,6 +163,7 @@ export default function BusinessDashboard() {
         description: form.description,
         pickupStartTime: form.pickupStartTime,
         pickupEndTime: form.pickupEndTime,
+        ...safetyFields,
         image: imageData,
         updatedAt: serverTimestamp()
       });
@@ -134,6 +171,7 @@ export default function BusinessDashboard() {
         setForm({
           foodName: "", quantity: "", description: "", pickupStartTime: "", pickupEndTime: "",
         });
+        setSafety({ ...EMPTY_FOOD_SAFETY });
 
         setImage(null);
         setImagePreview("");
@@ -155,6 +193,14 @@ export default function BusinessDashboard() {
       description: listing.description,
       pickupStartTime: listing.pickupStartTime,
       pickupEndTime: listing.pickupEndTime,
+    });
+
+    // US31: load existing safety info (older listings may not have it)
+    setSafety({
+      allergens: listing.allergens || [],
+      noAllergens: listing.noAllergens || false,
+      preparedDate: listing.preparedDate || "",
+      handlingNotes: listing.handlingNotes || "",
     });
 
     setImagePreview(listing.image || "");
@@ -199,6 +245,7 @@ export default function BusinessDashboard() {
           type = "button"
           onClick = {() => {
             setForm({foodName: "", quantity: "", description: "", pickupStartTime: "", pickupEndTime: "", });
+            setSafety({ ...EMPTY_FOOD_SAFETY });
             
             setImagePreview("");
             setImageData("");
@@ -313,6 +360,70 @@ export default function BusinessDashboard() {
               {errorFor("pickupEndTime")}
             </div>
 
+            {/* US31: Food safety information */}
+            <fieldset
+              aria-describedby="allergens-error"
+              style={{ border: "1px solid #dce7d9", borderRadius: "11px", padding: "12px 16px" }}
+            >
+              <legend>Allergens:</legend>
+
+              <label style={{ display: "block", fontWeight: 600, marginBottom: "8px" }}>
+                <input
+                  type="checkbox"
+                  checked={safety.noAllergens}
+                  onChange={toggleNoAllergens}
+                  style={{ width: "auto", marginRight: "8px" }}
+                />
+                No major allergens
+              </label>
+
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "6px" }}>
+                {ALLERGENS.map((allergen) => (
+                  <label key={allergen} style={{ fontWeight: 400 }}>
+                    <input
+                      type="checkbox"
+                      checked={safety.allergens.includes(allergen)}
+                      onChange={() => toggleAllergen(allergen)}
+                      disabled={safety.noAllergens}
+                      style={{ width: "auto", marginRight: "6px" }}
+                    />
+                    {allergen}
+                  </label>
+                ))}
+              </div>
+              {errorFor("allergens")}
+            </fieldset>
+
+            <div>
+              <label htmlFor="preparedDate">Prepared Date (optional):</label>
+              <input
+                type="date"
+                id="preparedDate"
+                name="preparedDate"
+                value={safety.preparedDate}
+                onChange={handleSafetyChange}
+                max={new Date().toISOString().slice(0, 10)}
+                aria-invalid={!!errors.preparedDate}
+                aria-describedby="preparedDate-error"
+              />
+              {errorFor("preparedDate")}
+            </div>
+
+            <div>
+              <label htmlFor="handlingNotes">Handling Notes (optional):</label>
+              <textarea
+                id="handlingNotes"
+                name="handlingNotes"
+                placeholder="e.g. Keep refrigerated"
+                value={safety.handlingNotes}
+                onChange={handleSafetyChange}
+                maxLength={200}
+                aria-invalid={!!errors.handlingNotes}
+                aria-describedby="handlingNotes-error"
+              />
+              {errorFor("handlingNotes")}
+            </div>
+
             <button type="submit">
               {editIndex === null ? "Add Listing" : "Save Changes"}
             </button>
@@ -348,6 +459,17 @@ export default function BusinessDashboard() {
 
             <p>Pickup End: {foodListing.pickupEndTime}</p>
 
+            {/* US31: food safety info */}
+            <p>{describeAllergens(foodListing)}</p>
+
+            {foodListing.preparedDate && (
+              <p>Prepared: {foodListing.preparedDate}</p>
+            )}
+
+            {foodListing.handlingNotes && (
+              <p>Handling: {foodListing.handlingNotes}</p>
+            )}
+
             <div className = "food-listing-buttons">
               <button 
                 type = "button"
@@ -367,5 +489,3 @@ export default function BusinessDashboard() {
     </main>
   );
 }
-
-
