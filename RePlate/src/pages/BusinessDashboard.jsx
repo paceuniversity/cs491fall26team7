@@ -192,6 +192,8 @@ export default function BusinessDashboard() {
   const nameInputRef = useRef(null);
   const backfillAttempts = useRef(new Set());
   const closeExpandedMapRef = useRef(null);
+  const mapTriggerRef = useRef(null);
+  const mapDialogRef = useRef(null);
 
   const businessName = profile?.businessName?.trim() ?? "";
   const businessTypeLabel = businessTypeLabelFor(profile?.businessType);
@@ -212,6 +214,11 @@ export default function BusinessDashboard() {
   const heroAddress = [locationLines.line1, locationLines.line2]
     .filter(Boolean)
     .join(", ");
+  // Label the saved pin with the business identity when we have it, so both
+  // the preview and the large map name the place they are showing.
+  const mapMarkerLabel =
+    [businessName, heroAddress].filter(Boolean).join(" · ") ||
+    "Pickup location";
 
   const activeListings = listings.filter(
     (listing) => listing.status === "available",
@@ -409,15 +416,47 @@ export default function BusinessDashboard() {
     };
   }, [profile, isEditingLocation, userId]);
 
-  // Expanded map behaviour: Escape closes, background scroll is locked and the
-  // close control receives focus while the overlay is open.
+  // Large map dialog: Escape closes it, Tab is trapped inside it, the page
+  // scroll is locked while it is open, and focus returns to the preview
+  // trigger afterwards.
   useEffect(() => {
     if (!isMapExpanded) return undefined;
 
     const handleKeyDown = (event) => {
-      if (event.key === "Escape") setIsMapExpanded(false);
+      if (event.key === "Escape") {
+        setIsMapExpanded(false);
+        return;
+      }
+      if (event.key !== "Tab") return;
+
+      const dialog = mapDialogRef.current;
+      if (!dialog) return;
+
+      const focusable = Array.from(
+        dialog.querySelectorAll(
+          'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      );
+
+      if (focusable.length === 0) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
 
+    const trigger = mapTriggerRef.current;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     window.addEventListener("keydown", handleKeyDown);
@@ -429,6 +468,7 @@ export default function BusinessDashboard() {
       window.clearTimeout(focusTimer);
       window.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = previousOverflow;
+      trigger?.focus({ preventScroll: true });
     };
   }, [isMapExpanded]);
 
@@ -1171,20 +1211,28 @@ export default function BusinessDashboard() {
                       <DeliveryRouteMap
                         pickup={savedCoordinates}
                         dropoff={null}
-                        zoom={16}
+                        zoom={15}
                         variant="minimal"
+                        interactive={false}
                         title="Business pickup location"
-                        pickupLabel="Pickup location"
+                        pickupLabel={mapMarkerLabel}
                       />
                     </MapPanel>
                     <button
+                      ref={mapTriggerRef}
                       type="button"
-                      className="business-map-expand"
-                      aria-label="Expand map"
-                      title="Expand map"
+                      className="business-map-trigger"
+                      aria-label={`Open large map of ${heroAddress || "saved pickup location"}`}
+                      aria-haspopup="dialog"
                       onClick={() => setIsMapExpanded(true)}
                     >
-                      <i className="bi bi-arrows-fullscreen" aria-hidden="true"></i>
+                      <span
+                        className="business-map-trigger-hint"
+                        aria-hidden="true"
+                      >
+                        <i className="bi bi-arrows-fullscreen"></i>
+                        <span>Open large map</span>
+                      </span>
                     </button>
                   </div>
                 )}
@@ -1192,43 +1240,57 @@ export default function BusinessDashboard() {
                 {isMapExpanded && pinSaved && savedCoordinates && (
                   <div
                     className="business-map-fullscreen"
-                    role="dialog"
-                    aria-modal="true"
-                    aria-label="Business pickup location map"
+                    onClick={(event) => {
+                      // Backdrop clicks close; clicks inside the dialog do not.
+                      if (event.target === event.currentTarget) {
+                        setIsMapExpanded(false);
+                      }
+                    }}
                   >
-                    <div className="business-map-fullscreen-head">
-                      <div>
-                        {businessName && (
-                          <p className="business-map-fullscreen-title">
-                            {businessName}
+                    <div
+                      ref={mapDialogRef}
+                      className="business-map-dialog"
+                      role="dialog"
+                      aria-modal="true"
+                      aria-labelledby="business-map-dialog-title"
+                      tabIndex={-1}
+                    >
+                      <div className="business-map-fullscreen-head">
+                        <div>
+                          <h2
+                            id="business-map-dialog-title"
+                            className="business-map-fullscreen-title"
+                          >
+                            {businessName || "Pickup location"}
+                          </h2>
+                          <p className="business-map-fullscreen-address">
+                            {heroAddress || "Saved pickup location"}
                           </p>
-                        )}
-                        <p className="business-map-fullscreen-address">
-                          {heroAddress || "Pickup location"}
-                        </p>
+                        </div>
+                        <button
+                          ref={closeExpandedMapRef}
+                          type="button"
+                          className="business-map-fullscreen-close"
+                          aria-label="Close map"
+                          onClick={() => setIsMapExpanded(false)}
+                        >
+                          <i className="bi bi-x-lg" aria-hidden="true"></i>
+                        </button>
                       </div>
-                      <button
-                        ref={closeExpandedMapRef}
-                        type="button"
-                        className="business-map-fullscreen-close"
-                        aria-label="Close expanded map"
-                        onClick={() => setIsMapExpanded(false)}
-                      >
-                        <i className="bi bi-x-lg" aria-hidden="true"></i>
-                      </button>
-                    </div>
-                    <div className="business-map-fullscreen-body">
-                      <div className="business-map-fullscreen-map">
-                        <MapPanel>
-                          <DeliveryRouteMap
-                            pickup={savedCoordinates}
-                            dropoff={null}
-                            zoom={16}
-                            variant="minimal"
-                            title="Business pickup location"
-                            pickupLabel="Pickup location"
-                          />
-                        </MapPanel>
+                      <div className="business-map-fullscreen-body">
+                        <div className="business-map-fullscreen-map">
+                          <MapPanel>
+                            <DeliveryRouteMap
+                              pickup={savedCoordinates}
+                              dropoff={null}
+                              zoom={16}
+                              variant="minimal"
+                              scrollWheelZoom
+                              title="Business pickup location"
+                              pickupLabel={mapMarkerLabel}
+                            />
+                          </MapPanel>
+                        </div>
                       </div>
                     </div>
                   </div>

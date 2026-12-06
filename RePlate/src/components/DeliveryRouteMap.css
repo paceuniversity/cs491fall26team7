@@ -41,14 +41,9 @@
   font-size: 0.68rem;
 }
 
-/* Light, desaturated presentation for the business map (permitted tiles) */
 .delivery-map--minimal .leaflet-container,
 .delivery-map--minimal .delivery-map-canvas {
   background: #ffffff;
-}
-
-.delivery-map--minimal .leaflet-tile-pane {
-  filter: grayscale(1) brightness(1.08) contrast(0.9);
 }
 
 .delivery-map--minimal .leaflet-control-zoom a {

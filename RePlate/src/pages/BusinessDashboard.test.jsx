@@ -382,7 +382,7 @@ describe("BusinessDashboard", () => {
 
     expect(props.pickup).toEqual({ latitude: 40.7411, longitude: -73.9897 });
     expect(props.dropoff).toBeFalsy();
-    expect(props.zoom).toBe(16);
+    expect(props.zoom).toBe(15);
     expect(props.variant).toBe("minimal");
   });
 
@@ -563,20 +563,22 @@ describe("BusinessDashboard", () => {
     expect(searchAddresses).toHaveBeenCalledTimes(1);
   });
 
-  it("opens and closes the full-screen map from the expand control", async () => {
+  it("opens the large map from the preview and closes it with the X", async () => {
     const user = userEvent.setup();
     initialProfile = { ...PROFILE, location: LOCATION_WITH_PIN };
     render(<BusinessDashboard />);
 
     await screen.findByText("Prepared sandwiches");
+    const trigger = screen.getByRole("button", {
+      name: "Open large map of 12 Main St, New York, NY 10010",
+    });
     const callsBeforeExpand = deliveryRouteMapMock.mock.calls.length;
 
-    await user.click(screen.getByRole("button", { name: "Expand map" }));
+    await user.click(trigger);
 
-    const dialog = screen.getByRole("dialog", {
-      name: /Business pickup location map/i,
-    });
+    const dialog = screen.getByRole("dialog", { name: /Green Leaf Cafe/i });
     expect(dialog).toBeInTheDocument();
+    expect(dialog).toHaveAttribute("aria-modal", "true");
 
     await waitFor(() =>
       expect(deliveryRouteMapMock.mock.calls.length).toBeGreaterThan(
@@ -586,38 +588,49 @@ describe("BusinessDashboard", () => {
     const props = lastMapProps();
     expect(props.pickup).toEqual({ latitude: 40.7411, longitude: -73.9897 });
     expect(props.variant).toBe("minimal");
+    expect(props.zoom).toBe(16);
+    expect(props.scrollWheelZoom).toBe(true);
 
-    await user.click(
-      within(dialog).getByRole("button", { name: "Close expanded map" }),
-    );
+    await user.click(within(dialog).getByRole("button", { name: "Close map" }));
 
-    expect(
-      screen.queryByRole("dialog", {
-        name: /Business pickup location map/i,
-      }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
   });
 
-  it("closes the expanded map on Escape", async () => {
+  it("closes the large map on Escape and restores focus to the preview", async () => {
     const user = userEvent.setup();
     initialProfile = { ...PROFILE, location: LOCATION_WITH_PIN };
     render(<BusinessDashboard />);
 
     await screen.findByText("Prepared sandwiches");
-    await user.click(screen.getByRole("button", { name: "Expand map" }));
+    const trigger = screen.getByRole("button", { name: /Open large map of/i });
+    await user.click(trigger);
 
     expect(
-      screen.getByRole("dialog", { name: /Business pickup location map/i }),
+      screen.getByRole("dialog", { name: /Green Leaf Cafe/i }),
     ).toBeInTheDocument();
 
     await user.keyboard("{Escape}");
 
     await waitFor(() =>
-      expect(
-        screen.queryByRole("dialog", {
-          name: /Business pickup location map/i,
-        }),
-      ).not.toBeInTheDocument(),
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(trigger).toHaveFocus();
+  });
+
+  it("closes the large map when the dimmed backdrop is clicked", async () => {
+    const user = userEvent.setup();
+    initialProfile = { ...PROFILE, location: LOCATION_WITH_PIN };
+    render(<BusinessDashboard />);
+
+    await screen.findByText("Prepared sandwiches");
+    await user.click(screen.getByRole("button", { name: /Open large map of/i }));
+
+    const dialog = screen.getByRole("dialog", { name: /Green Leaf Cafe/i });
+    await user.click(dialog.parentElement);
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
   });
 

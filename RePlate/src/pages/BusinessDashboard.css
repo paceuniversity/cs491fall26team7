@@ -898,34 +898,50 @@
   border-radius: 14px;
 }
 
-.business-map-expand {
+/* Leaflet's panes use z-index 200-800, so the map canvas must form its own
+   stacking context or it paints over (and swallows clicks from) the trigger. */
+.business-location-map .delivery-map-canvas {
+  position: relative;
+  z-index: 0;
+}
+
+.business-map-trigger {
   position: absolute;
-  top: 10px;
-  right: 10px;
+  inset: 0;
   z-index: 3;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  color: var(--biz-teal);
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 10px;
   font: inherit;
   cursor: pointer;
-  background: rgb(255 255 255 / 85%);
+  background: transparent;
+  border: 0;
+  border-radius: inherit;
+}
+
+.business-map-trigger-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  color: var(--biz-teal);
+  font-size: 0.78rem;
+  font-weight: 700;
+  background: rgb(255 255 255 / 92%);
   border: 1px solid var(--biz-border);
   border-radius: 10px;
   box-shadow: 0 6px 16px rgb(12 40 33 / 18%);
-  backdrop-filter: blur(2px);
 }
 
-.business-map-expand:hover {
+.business-map-trigger:hover .business-map-trigger-hint {
   color: #0f6b4f;
   background: #eafaf3;
 }
 
-.business-map-expand:focus-visible {
+.business-map-trigger:focus-visible {
   outline: 3px solid #8eae92;
-  outline-offset: 2px;
+  outline-offset: -3px;
 }
 
 .business-map-fullscreen {
@@ -933,8 +949,27 @@
   inset: 0;
   z-index: 1200;
   display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgb(12 40 33 / 55%);
+}
+
+.business-map-dialog {
+  display: flex;
   flex-direction: column;
+  width: 100%;
+  max-width: min(1100px, 92vw);
+  height: min(80vh, 760px);
+  max-height: calc(100vh - 48px);
+  overflow: hidden;
   background: #ffffff;
+  border-radius: 18px;
+  box-shadow: 0 24px 60px rgb(12 40 33 / 35%);
+}
+
+.business-map-dialog:focus {
+  outline: none;
 }
 
 .business-map-fullscreen-head {
@@ -1803,6 +1838,16 @@
 
   .business-location-preview .map-panel {
     --map-panel-height: 170px;
+  }
+
+  .business-map-fullscreen {
+    padding: 12px;
+  }
+
+  .business-map-dialog {
+    height: min(88vh, 760px);
+    max-height: calc(100vh - 24px);
+    border-radius: 14px;
   }
 
   .business-map-fullscreen-head {

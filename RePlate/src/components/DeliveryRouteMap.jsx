@@ -4,6 +4,7 @@ import "leaflet/dist/leaflet.css";
 import {
   MAP_ATTRIBUTION,
   TILE_PROVIDERS,
+  getTileProviders,
   nextTileProvider,
 } from "../domain/mapTiles";
 import "./DeliveryRouteMap.css";
@@ -27,6 +28,8 @@ export default function DeliveryRouteMap({
   zoom = 14,
   pickupLabel = "Pickup",
   variant = "navigation",
+  interactive = true,
+  scrollWheelZoom = false,
 }) {
   const containerRef = useRef(null);
 
@@ -50,24 +53,40 @@ export default function DeliveryRouteMap({
     if (!pickupPoint && !dropoffPoint) return undefined;
 
     const map = L.map(container, {
-      scrollWheelZoom: false,
-      zoomControl: true,
+      scrollWheelZoom,
+      zoomControl: interactive,
+      dragging: interactive,
+      keyboard: interactive,
+      doubleClickZoom: interactive,
+      boxZoom: interactive,
+      touchZoom: interactive,
       attributionControl: true,
     });
 
     let providerSwapped = false;
 
+    // The volunteer navigation map keeps its historical OSM tiles even when a
+    // CARTO key is configured; only the business (minimal) map opts into
+    // Positron.
+    const tileProviders =
+      variant === "navigation"
+        ? getTileProviders({ carto: false })
+        : TILE_PROVIDERS;
+
     function addTileLayer(provider) {
       const layer = L.tileLayer(provider.url, {
         subdomains: provider.subdomains,
         maxZoom: provider.maxZoom,
-        attribution: `${MAP_ATTRIBUTION} | ${provider.label}`,
+        attribution:
+          provider.attribution ?? `${MAP_ATTRIBUTION} | ${provider.label}`,
       });
 
+      // Positron is followed by the OSM-derived providers, so a key that CARTO
+      // rejects (or a provider outage) still leaves a usable map on screen.
       layer.on("tileerror", () => {
         if (providerSwapped) return;
 
-        const nextProvider = nextTileProvider(provider.id);
+        const nextProvider = nextTileProvider(provider.id, tileProviders);
         if (!nextProvider) return;
 
         providerSwapped = true;
@@ -78,7 +97,7 @@ export default function DeliveryRouteMap({
       layer.addTo(map);
     }
 
-    addTileLayer(TILE_PROVIDERS[0]);
+    addTileLayer(tileProviders[0]);
 
     if (pickupPoint) {
       L.marker(pickupPoint, {
@@ -124,9 +143,11 @@ export default function DeliveryRouteMap({
   }, [
     dropoffLatitude,
     dropoffLongitude,
+    interactive,
     pickupLabel,
     pickupLatitude,
     pickupLongitude,
+    scrollWheelZoom,
     variant,
     zoom,
   ]);
