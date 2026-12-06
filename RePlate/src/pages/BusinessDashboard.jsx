@@ -1,18 +1,64 @@
 //User story 15: As a business, I want to publish available surplus food listinfs so that eligible recipients can request food before it goes to waste.
 //User story 16: As a business, I want to update or remove my food listings so that recipients only see food that is available.
 //User story 31: As a business, I want to provide food safety information so that recipients understand allergens and handling details.
-import { useEffect, useState } from "react";
+import { lazy, useEffect, useRef, useState } from "react";
 import { auth, db } from "../firebase";
-import {collection,addDoc,onSnapshot, query, where, updateDoc, deleteDoc, doc, serverTimestamp} from "firebase/firestore";
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  updateDoc,
+  where,
+} from "firebase/firestore";
 import {
   ALLERGENS,
   EMPTY_FOOD_SAFETY,
   validateFoodSafety,
   describeAllergens,
 } from "../services/foodSafety";
+import {
+  EMPTY_BUSINESS_LOCATION,
+  composeAddressLine,
+  describeLocation,
+  hasCoordinates,
+  listingPickupSnapshot,
+  locationToForm,
+  normalizeStoredLocation,
+} from "../domain/businessLocation";
+import { searchAddresses } from "../services/geocodingService";
+import MapPanel from "../components/MapPanel.jsx";
+import {
+  saveBusinessLocation,
+  updateListingsPickupSnapshot,
+} from "../services/businessService";
 import "./BusinessDashboard.css";
 
+const DeliveryRouteMap = lazy(() =>
+  import("../components/DeliveryRouteMap.jsx"),
+);
 
+const EMPTY_FORM = {
+  foodName: "",
+  quantity: "",
+  description: "",
+  pickupStartTime: "",
+  pickupEndTime: "",
+};
+
+const EMPTY_ADDRESS_FORM = {
+  street: "",
+  unit: "",
+  city: "",
+  state: "",
+  zip: "",
+};
+
+const SEARCH_DEBOUNCE_MS = 400;
+const MAX_IMAGE_LENGTH = 900000;
 
 function validate(form) {
   const errors = {};
@@ -45,447 +91,1702 @@ function validate(form) {
 
   return errors;
 }
-//Prepare food image 
 
+function validateAddressForm(form) {
+  const errors = {};
 
+  if (!form.street.trim()) {
+    errors.street = "Please enter a street address.";
+  }
+  if (!form.city.trim()) {
+    errors.city = "Please enter a city.";
+  }
+  if (!form.state.trim()) {
+    errors.state = "Please enter a state.";
+  }
+  if (!form.zip.trim()) {
+    errors.zip = "Please enter a ZIP code.";
+  }
 
-//Adding a new food listing form with validation and displaying the current listings.
+  return errors;
+}
+
+function formatDateTime(value) {
+  if (!value) return "Not set";
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
+}
+
+function formatPickupWindow(listing) {
+  if (!listing.pickupStartTime && !listing.pickupEndTime) return "Pickup time not set";
+  if (!listing.pickupEndTime) return formatDateTime(listing.pickupStartTime);
+  return `${formatDateTime(listing.pickupStartTime)} to ${formatDateTime(listing.pickupEndTime)}`;
+}
+
+function listingStatusLabel(status) {
+  if (status === "available") return "Available";
+  if (!status) return "Unavailable";
+  return status.charAt(0).toUpperCase() + status.slice(1);
+}
+
+function businessTypeLabelFor(businessType) {
+  if (businessType === "grocery") return "Grocery store";
+  if (businessType === "restaurant") return "Restaurant";
+  return "Business";
+}
+
+function coordinatesOf(location) {
+  return hasCoordinates(location)
+    ? { latitude: location.latitude, longitude: location.longitude }
+    : null;
+}
+
 export default function BusinessDashboard() {
-  const [form, setForm] = useState({
-    foodName: "",
-    quantity: "",
-    description: "",
-    pickupStartTime: "",
-    pickupEndTime: "",
-  });
+  const user = auth.currentUser;
+  const userId = user?.uid ?? "";
 
-  // US31: food safety fields (allergens, prepared date, handling notes)
+  const [profile, setProfile] = useState(null);
+  const [profileLoaded, setProfileLoaded] = useState(false);
+  const [listings, setListings] = useState([]);
+  const [listingsLoading, setListingsLoading] = useState(true);
+
+  const [form, setForm] = useState({ ...EMPTY_FORM });
   const [safety, setSafety] = useState({ ...EMPTY_FOOD_SAFETY });
-
   const [errors, setErrors] = useState({});
-  const [image, setImage] = useState(null); 
   const [imagePreview, setImagePreview] = useState("");
   const [imageData, setImageData] = useState("");
-  const [listings, setListings] = useState([]);
-  const [editIndex, setEditIndex] = useState(null);
-  const [showForm, setShowForm] = useState(false);
-  
-  
-  useEffect(() => { const user = auth.currentUser;
-    if (!user) return;
+  const [editingId, setEditingId] = useState(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [formStatus, setFormStatus] = useState("");
+  const [editingOriginal, setEditingOriginal] = useState(null);
+  const [deletingId, setDeletingId] = useState("");
+  const [statusMessage, setStatusMessage] = useState("");
+  const [actionError, setActionError] = useState("");
 
-    const q = query (collection(db, "foodListings"), where("businessId", "==", user.uid));
+  const [isEditingLocation, setIsEditingLocation] = useState(false);
+  const [addressForm, setAddressForm] = useState({ ...EMPTY_ADDRESS_FORM });
+  const [addressQuery, setAddressQuery] = useState("");
+  const [suggestions, setSuggestions] = useState([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [searchError, setSearchError] = useState("");
+  const [locationCoordinates, setLocationCoordinates] = useState(null);
+  const [locationErrors, setLocationErrors] = useState({});
+  const [isSavingLocation, setIsSavingLocation] = useState(false);
+  const [syncListings, setSyncListings] = useState(true);
+  const [locationStatus, setLocationStatus] = useState("");
+  const [locationPinNote, setLocationPinNote] = useState("");
+  const [locationError, setLocationError] = useState("");
+  const [backfillNotice, setBackfillNotice] = useState("");
+  const [isMapExpanded, setIsMapExpanded] = useState(false);
 
-    return onSnapshot(q, (snapshot) => {const foodListings = snapshot.docs.map((doc) => ({id: doc.id, ...doc.data()
-    }));
+  const nameInputRef = useRef(null);
+  const backfillAttempts = useRef(new Set());
+  const closeExpandedMapRef = useRef(null);
+  const mapTriggerRef = useRef(null);
+  const mapDialogRef = useRef(null);
 
-    setListings(foodListings);
-  });
-}, []);
+  const businessName = profile?.businessName?.trim() ?? "";
+  const businessTypeLabel = businessTypeLabelFor(profile?.businessType);
+  const userEmail = user?.email ?? "";
 
-  function handleChange(e) {
-    setForm({ ...form, [e.target.name]: e.target.value });
-  }
+  const storedLocation = normalizeStoredLocation(profile?.location);
+  const legacyAddress =
+    typeof profile?.address === "string" ? profile.address.trim() : "";
+  const businessLocation =
+    normalizeStoredLocation(profile?.location) ?? profile?.address;
+  const normalizedLocation = normalizeStoredLocation(businessLocation);
+  const displayLocation = normalizedLocation ?? EMPTY_BUSINESS_LOCATION;
+  const pinSaved = hasCoordinates(displayLocation);
+  const savedCoordinates = coordinatesOf(displayLocation);
+  const locationLines = describeLocation(displayLocation);
+  const isLegacyOnly =
+    !storedLocation && normalizeStoredLocation(legacyAddress) !== null;
+  const heroAddress = [locationLines.line1, locationLines.line2]
+    .filter(Boolean)
+    .join(", ");
+  // Label the saved pin with the business identity when we have it, so both
+  // the preview and the large map name the place they are showing.
+  const mapMarkerLabel =
+    [businessName, heroAddress].filter(Boolean).join(" · ") ||
+    "Pickup location";
 
-  // US31: food safety field handlers
-  function handleSafetyChange(e) {
-    setSafety({ ...safety, [e.target.name]: e.target.value });
-  }
+  const activeListings = listings.filter(
+    (listing) => listing.status === "available",
+  ).length;
+  const servingsAvailable = listings.reduce(
+    (total, listing) => total + (Number(listing.quantity) || 0),
+    0,
+  );
+  const withPhotos = listings.filter((listing) => Boolean(listing.image)).length;
 
-  function toggleAllergen(allergen) {
-    const allergens = safety.allergens.includes(allergen)
-      ? safety.allergens.filter((a) => a !== allergen)
-      : [...safety.allergens, allergen];
-    setSafety({ ...safety, allergens });
-  }
+  const role = profile?.role ?? "";
+  const roleBlocked =
+    profileLoaded && Boolean(role) && role !== "business" && role !== "admin";
+  const canLoadListings = Boolean(userId) && profileLoaded && !roleBlocked;
 
-  function toggleNoAllergens(e) {
-    // "No major allergens" clears any selected allergens
-    setSafety({ ...safety, noAllergens: e.target.checked, allergens: [] });
-  }
+  // One profile document only: read the signed-in business profile in place.
+  useEffect(() => {
+    if (!userId) return undefined;
 
-  function handleImageChange(e) {
-    const file = e.target.files[0];
+    const unsubscribe = onSnapshot(
+      doc(db, "users", userId),
+      (snapshot) => {
+        setProfile(
+          snapshot.exists() ? { uid: snapshot.id, ...snapshot.data() } : null,
+        );
+        setProfileLoaded(true);
+      },
+      (error) => {
+        console.error("Error loading business profile:", error);
+        setProfile(null);
+        setProfileLoaded(true);
+        setActionError("Your business profile could not be loaded right now.");
+      },
+    );
 
-    if(file) {
-      setImage(file);
-      setImagePreview(URL.createObjectURL(file));
+    return unsubscribe;
+  }, [userId]);
 
-      const reader = new FileReader();
+  useEffect(() => {
+    if (!canLoadListings) return undefined;
 
-      reader.onloadend = () => {
-        if (reader.result.length > 900000) {
-          alert("This photo is too large. Please choose a smaller image.");
-          setImage(null);
-          setImagePreview("");
-          setImageData("");
-          return;
-        }
-        setImageData(reader.result);
-      };
-      reader.readAsDataURL(file);
-    }
-  }
-  // Allows the user to add a new food listing or update an existing one, with validation.
-  async function handleSubmit(e) {
-    e.preventDefault();
-    const newErrors = { ...validate(form), ...validateFoodSafety(safety) };
-    setErrors(newErrors);
+    const listingsQuery = query(
+      collection(db, "foodListings"),
+      where("businessId", "==", userId),
+    );
 
-    // US31: safety information saved with every listing
-    const safetyFields = {
-      allergens: safety.allergens,
-      noAllergens: safety.noAllergens,
-      preparedDate: safety.preparedDate,
-      handlingNotes: safety.handlingNotes.trim(),
+    const unsubscribe = onSnapshot(
+      listingsQuery,
+      (snapshot) => {
+        setListings(
+          snapshot.docs.map((listingDocument) => ({
+            id: listingDocument.id,
+            ...listingDocument.data(),
+          })),
+        );
+        setListingsLoading(false);
+      },
+      (error) => {
+        console.error("Error loading listings:", error);
+        setActionError("Your listings could not be loaded right now.");
+        setListingsLoading(false);
+      },
+    );
+
+    return unsubscribe;
+  }, [canLoadListings, userId]);
+
+  // Dialog behaviour: background scroll is locked and the first field receives
+  // focus while the dialog is open.
+  useEffect(() => {
+    if (!isModalOpen) return undefined;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const focusTimer = window.setTimeout(() => nameInputRef.current?.focus(), 0);
+
+    return () => {
+      window.clearTimeout(focusTimer);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isModalOpen]);
+
+  // Escape closes the dialog unless a save is already in flight.
+  useEffect(() => {
+    if (!isModalOpen) return undefined;
+
+    const handleKeyDown = (event) => {
+      if (event.key !== "Escape" || isSaving) return;
+      setIsModalOpen(false);
     };
 
-    if (Object.keys(newErrors).length === 0) {
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isModalOpen, isSaving]);
+
+  // Debounced Photon lookup for the location editor.
+  useEffect(() => {
+    if (!isEditingLocation) return undefined;
+
+    const trimmed = addressQuery.trim();
+    if (trimmed.length < 3) return undefined;
+
+    const controller = new AbortController();
+    let active = true;
+
+    const timer = window.setTimeout(async () => {
+      setIsSearching(true);
       try {
-        if (editIndex === null) {
-          await addDoc(collection(db, "foodListings"), {
-            foodName: form.foodName,
-            quantity: Number(form.quantity),
-            description: form.description,
-            pickupStartTime: form.pickupStartTime,
-            pickupEndTime: form.pickupEndTime,
-            ...safetyFields,
-            image: imageData,
-            status: "available",
-            businessId: auth.currentUser.uid,
-            createdAt: serverTimestamp()
-          });
-    } else {
-      const listing = listings[editIndex];
-      await updateDoc(doc(db, "foodListings", listing.id), {
-        foodName: form.foodName,
-        quantity: Number(form.quantity),
-        description: form.description,
-        pickupStartTime: form.pickupStartTime,
-        pickupEndTime: form.pickupEndTime,
-        ...safetyFields,
-        image: imageData,
-        updatedAt: serverTimestamp()
-      });
-    }
-        setForm({
-          foodName: "", quantity: "", description: "", pickupStartTime: "", pickupEndTime: "",
+        const results = await searchAddresses(trimmed, {
+          signal: controller.signal,
+          limit: 5,
         });
-        setSafety({ ...EMPTY_FOOD_SAFETY });
-
-        setImage(null);
-        setImagePreview("");
-        setImageData("");
-        setEditIndex(null);
-        setShowForm(false);
-
+        if (active) {
+          setSuggestions(results);
+          setSearchError("");
+        }
       } catch (error) {
-        console.error("Can't add food listing:", error);
+        if (active && error.name !== "AbortError") {
+          setSuggestions([]);
+          setSearchError(
+            error.message || "Address search is unavailable right now.",
+          );
+        }
+      } finally {
+        if (active) setIsSearching(false);
+      }
+    }, SEARCH_DEBOUNCE_MS);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [addressQuery, isEditingLocation]);
+
+  // Backfill missing map coordinates for existing businesses, at most once per
+  // saved address. A profile that already has coordinates is never touched.
+  useEffect(() => {
+    if (!userId) return undefined;
+    if (profile?.role !== "business") return undefined;
+    if (isEditingLocation) return undefined;
+
+    const candidate =
+      normalizeStoredLocation(profile?.location) ??
+      normalizeStoredLocation(profile?.address);
+    if (!candidate) return undefined;
+    if (hasCoordinates(candidate)) return undefined;
+
+    const addressText =
+      candidate.formattedAddress || composeAddressLine(candidate);
+    if (!addressText) return undefined;
+
+    const attemptKey = `${userId}:${addressText}`;
+    if (backfillAttempts.current.has(attemptKey)) return undefined;
+    backfillAttempts.current.add(attemptKey);
+
+    let cancelled = false;
+
+    async function backfillCoordinates() {
+      try {
+        const matches = await searchAddresses(addressText, { limit: 1 });
+        if (cancelled) return;
+
+        const firstMatch = matches[0];
+        if (firstMatch && hasCoordinates(firstMatch.location)) {
+          await saveBusinessLocation(userId, {
+            ...candidate,
+            latitude: firstMatch.location.latitude,
+            longitude: firstMatch.location.longitude,
+          });
+          if (!cancelled) setBackfillNotice("");
+          return;
+        }
+
+        setBackfillNotice(
+          "We could not place your saved address on the map. Choose your address to add a map pin.",
+        );
+      } catch (error) {
+        console.error("Could not geocode the saved business address:", error);
+        if (!cancelled) {
+          setBackfillNotice(
+            "We could not place your saved address on the map. Choose your address to add a map pin.",
+          );
+        }
       }
     }
+
+    backfillCoordinates();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [profile, isEditingLocation, userId]);
+
+  // Large map dialog: Escape closes it, Tab is trapped inside it, the page
+  // scroll is locked while it is open, and focus returns to the preview
+  // trigger afterwards.
+  useEffect(() => {
+    if (!isMapExpanded) return undefined;
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setIsMapExpanded(false);
+        return;
+      }
+      if (event.key !== "Tab") return;
+
+      const dialog = mapDialogRef.current;
+      if (!dialog) return;
+
+      const focusable = Array.from(
+        dialog.querySelectorAll(
+          'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      );
+
+      if (focusable.length === 0) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    const trigger = mapTriggerRef.current;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", handleKeyDown);
+    const focusTimer = window.setTimeout(() => {
+      closeExpandedMapRef.current?.focus();
+    }, 0);
+
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+      trigger?.focus({ preventScroll: true });
+    };
+  }, [isMapExpanded]);
+
+  function resetListingForm() {
+    setForm({ ...EMPTY_FORM });
+    setSafety({ ...EMPTY_FOOD_SAFETY });
+    setErrors({});
+    setImagePreview("");
+    setImageData("");
+    setEditingId(null);
+    setEditingOriginal(null);
   }
 
-  // Allows the user to edit an existing food listing.
-  function handleEdit(listing, index) {
-    setForm({
-      foodName: listing.foodName,
-      quantity: listing.quantity,
-      description: listing.description,
-      pickupStartTime: listing.pickupStartTime,
-      pickupEndTime: listing.pickupEndTime,
-    });
+  function openAddForm() {
+    resetListingForm();
+    setFormError("");
+    setFormStatus("");
+    setIsModalOpen(true);
+  }
 
-    // US31: load existing safety info (older listings may not have it)
+  function handleEdit(listing) {
+    setForm({
+      foodName: listing.foodName ?? "",
+      quantity: listing.quantity ?? "",
+      description: listing.description ?? "",
+      pickupStartTime: listing.pickupStartTime ?? "",
+      pickupEndTime: listing.pickupEndTime ?? "",
+    });
     setSafety({
       allergens: listing.allergens || [],
       noAllergens: listing.noAllergens || false,
       preparedDate: listing.preparedDate || "",
       handlingNotes: listing.handlingNotes || "",
     });
-
     setImagePreview(listing.image || "");
     setImageData(listing.image || "");
-    setEditIndex(index);
+    setEditingId(listing.id);
+    setEditingOriginal(listing);
     setErrors({});
-    setShowForm(true);
+    setFormError("");
+    setFormStatus("");
+    setActionError("");
+    setIsModalOpen(true);
   }
 
-  // Allows the user to remove an existing food listing.
-  async function handleRemove(index) {
-    const listing = listings[index];
+  function closeModal() {
+    if (isSaving) return;
+    setIsModalOpen(false);
+    setErrors({});
+    setFormError("");
+    setFormStatus("");
+  }
 
-    if (window.confirm("Are you sure you want to remove this listing?")) {
-      try {
-        await deleteDoc(doc(db, "foodListings", listing.id));
-        console.log("Food listing was successfully removed.");
-      } catch (error) {
-        console.error("Error deleting listing: ", error);
+  // Moves focus to the first invalid control after the inline errors render.
+  function focusFirstInvalidControl(validationErrors) {
+    const fieldIdByKey = {
+      foodName: "foodName",
+      quantity: "quantity",
+      description: "description",
+      pickupStartTime: "pickupStartTime",
+      pickupEndTime: "pickupEndTime",
+      preparedDate: "preparedDate",
+      handlingNotes: "handlingNotes",
+      allergens: "noAllergens",
+    };
+    const firstKey = Object.keys(validationErrors).find(
+      (key) => fieldIdByKey[key],
+    );
+    if (!firstKey) return;
+
+    const element = document.getElementById(fieldIdByKey[firstKey]);
+    if (!element) return;
+
+    if (typeof element.scrollIntoView === "function") {
+      element.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+    element.focus({ preventScroll: true });
+  }
+
+  function handleChange(event) {
+    const { name, value } = event.target;
+    setForm((current) => ({ ...current, [name]: value }));
+  }
+
+  function handleSafetyChange(event) {
+    const { name, value } = event.target;
+    setSafety((current) => ({ ...current, [name]: value }));
+  }
+
+  function toggleAllergen(allergen) {
+    setSafety((current) => ({
+      ...current,
+      allergens: current.allergens.includes(allergen)
+        ? current.allergens.filter((item) => item !== allergen)
+        : [...current.allergens, allergen],
+    }));
+  }
+
+  function toggleNoAllergens(event) {
+    const { checked } = event.target;
+    setSafety((current) => ({
+      ...current,
+      noAllergens: checked,
+      allergens: [],
+    }));
+  }
+
+  function handleImageChange(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+
+    reader.onloadend = () => {
+      const result = typeof reader.result === "string" ? reader.result : "";
+
+      if (result.length > MAX_IMAGE_LENGTH) {
+        setImagePreview("");
+        setImageData("");
+        setErrors((current) => ({
+          ...current,
+          image: "This photo is too large. Please choose a smaller image.",
+        }));
+        return;
       }
+
+      setImagePreview(result);
+      setImageData(result);
+      setErrors((current) => ({ ...current, image: "" }));
+    };
+
+    reader.readAsDataURL(file);
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setFormError("");
+    setFormStatus("");
+
+    const newErrors = { ...validate(form), ...validateFoodSafety(safety) };
+    setErrors(newErrors);
+    if (Object.keys(newErrors).length > 0) {
+      setFormError("Please fix the highlighted fields before saving.");
+      window.requestAnimationFrame(() => focusFirstInvalidControl(newErrors));
+      return;
+    }
+
+    setIsSaving(true);
+    setActionError("");
+    setStatusMessage("");
+
+    try {
+      // US31: safety information saved with every listing
+      const safetyFields = {
+        allergens: safety.allergens,
+        noAllergens: safety.noAllergens,
+        preparedDate: safety.preparedDate,
+        handlingNotes: safety.handlingNotes.trim(),
+      };
+      const pickupSnapshot = listingPickupSnapshot(
+        businessLocation,
+        profile?.businessName,
+      );
+
+      if (editingId === null) {
+        await addDoc(collection(db, "foodListings"), {
+          foodName: form.foodName,
+          quantity: Number(form.quantity),
+          description: form.description,
+          pickupStartTime: form.pickupStartTime,
+          pickupEndTime: form.pickupEndTime,
+          ...safetyFields,
+          image: imageData,
+          status: "available",
+          businessId: auth.currentUser.uid,
+          createdAt: serverTimestamp(),
+          ...pickupSnapshot,
+        });
+        setStatusMessage("Food listing added.");
+      } else {
+        const payload = {
+          foodName: form.foodName,
+          quantity: Number(form.quantity),
+          description: form.description,
+          pickupStartTime: form.pickupStartTime,
+          pickupEndTime: form.pickupEndTime,
+          ...safetyFields,
+          updatedAt: serverTimestamp(),
+          ...pickupSnapshot,
+        };
+
+        if (imageData !== (editingOriginal?.image ?? "")) {
+          payload.image = imageData;
+        }
+
+        await updateDoc(doc(db, "foodListings", editingId), payload);
+        setFormStatus("Food listing updated.");
+        setStatusMessage("Food listing updated.");
+      }
+
+      resetListingForm();
+      setIsModalOpen(false);
+    } catch (error) {
+      console.error("Can't save food listing:", error);
+      setFormError("Your listing could not be saved. Please try again.");
+      setActionError("Your listing could not be saved. Please try again.");
+    } finally {
+      setIsSaving(false);
     }
   }
 
-  // Displays error messages.
+  async function handleRemove(listing) {
+    if (!window.confirm("Are you sure you want to remove this listing?")) {
+      return;
+    }
+
+    setDeletingId(listing.id);
+    setActionError("");
+    setStatusMessage("");
+
+    try {
+      await deleteDoc(doc(db, "foodListings", listing.id));
+      setStatusMessage("Food listing deleted.");
+    } catch (error) {
+      console.error("Error deleting listing: ", error);
+      setActionError("That listing could not be deleted. Please try again.");
+    } finally {
+      setDeletingId("");
+    }
+  }
+
+  function startLocationEdit() {
+    setBackfillNotice("");
+    setAddressForm(locationToForm(normalizedLocation));
+    setLocationCoordinates(coordinatesOf(displayLocation));
+    setAddressQuery("");
+    setSuggestions([]);
+    setSearchError("");
+    setIsSearching(false);
+    setLocationErrors({});
+    setLocationStatus("");
+    setLocationPinNote("");
+    setLocationError("");
+    setIsEditingLocation(true);
+  }
+
+  function cancelLocationEdit() {
+    setAddressForm(locationToForm(normalizedLocation));
+    setLocationCoordinates(coordinatesOf(displayLocation));
+    setAddressQuery("");
+    setSuggestions([]);
+    setSearchError("");
+    setIsSearching(false);
+    setLocationErrors({});
+    setLocationError("");
+    setIsEditingLocation(false);
+  }
+
+  function handleAddressFieldChange(event) {
+    const { name, value } = event.target;
+    setAddressForm((current) => ({ ...current, [name]: value }));
+    setLocationCoordinates(null);
+    setLocationErrors((current) => ({ ...current, [name]: "" }));
+  }
+
+  function handleSearchChange(event) {
+    const { value } = event.target;
+    setAddressQuery(value);
+    setSearchError("");
+    if (value.trim().length < 3) {
+      setSuggestions([]);
+      setIsSearching(false);
+    }
+  }
+
+  function handleSelectSuggestion(suggestion) {
+    setAddressForm(locationToForm(suggestion.location));
+    setLocationCoordinates(coordinatesOf(suggestion.location));
+    setAddressQuery("");
+    setSuggestions([]);
+    setSearchError("");
+    setLocationErrors({});
+  }
+
+  async function handleSaveLocation(event) {
+    event.preventDefault();
+
+    const newErrors = validateAddressForm(addressForm);
+    setLocationErrors(newErrors);
+    if (Object.keys(newErrors).length > 0) return;
+
+    setIsSavingLocation(true);
+    setLocationStatus("");
+    setLocationPinNote("");
+    setLocationError("");
+
+    try {
+      let coordinates = locationCoordinates;
+      if (!coordinates) {
+        const composed = composeAddressLine(addressForm);
+        const matches = await searchAddresses(composed, { limit: 1 });
+        const firstMatch = matches[0];
+        if (firstMatch && hasCoordinates(firstMatch.location)) {
+          coordinates = {
+            latitude: firstMatch.location.latitude,
+            longitude: firstMatch.location.longitude,
+          };
+        }
+      }
+
+      const location = {
+        ...addressForm,
+        latitude: coordinates ? coordinates.latitude : null,
+        longitude: coordinates ? coordinates.longitude : null,
+      };
+
+      await saveBusinessLocation(userId, location);
+
+      let updatedCount = 0;
+      let listingsSyncFailed = false;
+      if (syncListings && listings.length > 0) {
+        try {
+          updatedCount = await updateListingsPickupSnapshot(
+            userId,
+            listings.map((listing) => listing.id),
+            location,
+            profile?.businessName,
+          );
+        } catch (syncError) {
+          console.error("Error updating listing pickup details:", syncError);
+          listingsSyncFailed = true;
+        }
+      }
+
+      setLocationCoordinates(coordinates);
+      setLocationStatus(
+        updatedCount > 0
+          ? `Business location saved and ${updatedCount} listing(s) updated.`
+          : "Business location saved.",
+      );
+      if (listingsSyncFailed) {
+        setLocationError(
+          "Business location saved, but your listings could not be updated. Try again from the location section.",
+        );
+      }
+      setLocationPinNote(
+        coordinates
+          ? ""
+          : "Address saved without a map pin. Coordinates are needed for the volunteer map.",
+      );
+      setBackfillNotice("");
+      setIsEditingLocation(false);
+    } catch (error) {
+      console.error("Error saving business location:", error);
+      setLocationError(
+        error.message || "Your business location could not be saved.",
+      );
+    } finally {
+      setIsSavingLocation(false);
+    }
+  }
+
+  if (!userId) {
+    return (
+      <main className="business-dashboard">
+        <section className="business-notice">
+          <h1>Business dashboard</h1>
+          <p role="alert">
+            Sign in with a business account to manage your food listings.
+          </p>
+        </section>
+      </main>
+    );
+  }
+
+  if (roleBlocked) {
+    return (
+      <main className="business-dashboard">
+        <section className="business-notice">
+          <h1>Business dashboard</h1>
+          <p role="alert">
+            This dashboard is for business accounts. Sign in with a business
+            account to manage your food listings.
+          </p>
+        </section>
+      </main>
+    );
+  }
+
   function errorFor(field) {
     if (!errors[field]) return null;
     return (
-      <p id={`${field}-error`} className="error" role="alert">
+      <p id={`${field}-error`} className="business-error" role="alert">
         {errors[field]}
       </p>
     );
   }
 
-  
+  function locationErrorFor(field) {
+    if (!locationErrors[field]) return null;
+    return (
+      <p
+        id={`business-location-${field}-error`}
+        className="business-error"
+        role="alert"
+      >
+        {locationErrors[field]}
+      </p>
+    );
+  }
+
   return (
-    <main className = "FoodListingForm">
-      {/*Dashboard heading and Add button */}
-      <div className = "dashboard-header">
-        <h1>Food Listing</h1>
-
-        <button
-          type = "button"
-          onClick = {() => {
-            setForm({foodName: "", quantity: "", description: "", pickupStartTime: "", pickupEndTime: "", });
-            setSafety({ ...EMPTY_FOOD_SAFETY });
-            
-            setImagePreview("");
-            setImageData("");
-            setEditIndex(null);
-            setErrors({});
-            setShowForm(true);
-          }} > + Add Food Listing
-        </button>
-      </div>
-
-      {showForm && (
-        <div className = "listing-popup">
-          <div className = "popup-content">
-
-            <div className = "popup-header">
-              <h2>
-                {editIndex === null ? "Add Food Listing" : "Edit Food Listing"}
-              </h2>
-
-              <button
-                type = "button"
-                onClick={() => setShowForm(false)} > Close
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit}>
-
-            <div className = "image-upload">
-              <label htmlFor = "foodImage"> 
-                {imagePreview && <img src = {imagePreview} alt = "Food preview" />}
-                {! imagePreview && (
-                  <>
-                    <i className = "bi bi-image upload-icon"></i>
-                    <p>Add Photo</p>
-                    <small>Click to upload PNG or JPG</small>
-                  </>
-                )}
-              </label>
-
-              <input
-                type = "file"
-                id = "foodImage"
-                accept = "image/png, image/jpeg"
-                onChange = {handleImageChange}
-                hidden
-              />
-            </div>
-
-            <div>
-              <label htmlFor = "foodName">Food Name:</label>
-              <input
-                type = "text"
-                id = "foodName"
-                name= "foodName"
-                value = {form.foodName}
-                onChange = {handleChange}
-                aria-invalid = {!!errors.foodName}
-                aria-describedby = "foodName-error"
-              />
-              {errorFor("foodName")}
-            </div>
-
-            <div>
-              <label htmlFor="quantity">Quantity:</label>
-              <input
-                type="number"
-                id="quantity"
-                name="quantity"
-                value={form.quantity}
-                onChange={handleChange}
-                aria-invalid={!!errors.quantity}
-                aria-describedby="quantity-error"
-              />
-              {errorFor("quantity")}
-            </div>
-            <div>
-              <label htmlFor="description">Description:</label>
-              <textarea
-                id="description"
-                name="description"
-                value={form.description}
-                onChange={handleChange}
-                aria-invalid={!!errors.description}
-                aria-describedby="description-error"
-              />
-              {errorFor("description")}
-            </div>
-            <div>
-              <label htmlFor="pickupStartTime">Pickup Start Time:</label>
-              <input
-                type="datetime-local"
-                id="pickupStartTime"
-                name="pickupStartTime"
-                value={form.pickupStartTime}
-                onChange={handleChange}
-                aria-invalid={!!errors.pickupStartTime}
-                aria-describedby="pickupStartTime-error"
-              />
-              {errorFor("pickupStartTime")}
-            </div>
-            <div>
-              <label htmlFor="pickupEndTime">Pickup End Time:</label>
-              <input
-                type="datetime-local"
-                id="pickupEndTime"
-                name="pickupEndTime"
-                value={form.pickupEndTime}
-                onChange={handleChange}
-                aria-invalid={!!errors.pickupEndTime}
-                aria-describedby="pickupEndTime-error"
-              />
-              {errorFor("pickupEndTime")}
-            </div>
-
-            {/* US31: Food safety information */}
-            <fieldset
-              aria-describedby="allergens-error"
-              style={{ border: "1px solid #dce7d9", borderRadius: "11px", padding: "12px 16px" }}
-            >
-              <legend>Allergens:</legend>
-
-              <label style={{ display: "block", fontWeight: 600, marginBottom: "8px" }}>
-                <input
-                  type="checkbox"
-                  checked={safety.noAllergens}
-                  onChange={toggleNoAllergens}
-                  style={{ width: "auto", marginRight: "8px" }}
-                />
-                No major allergens
-              </label>
-
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "6px" }}>
-                {ALLERGENS.map((allergen) => (
-                  <label key={allergen} style={{ fontWeight: 400 }}>
-                    <input
-                      type="checkbox"
-                      checked={safety.allergens.includes(allergen)}
-                      onChange={() => toggleAllergen(allergen)}
-                      disabled={safety.noAllergens}
-                      style={{ width: "auto", marginRight: "6px" }}
-                    />
-                    {allergen}
-                  </label>
-                ))}
-              </div>
-              {errorFor("allergens")}
-            </fieldset>
-
-            <div>
-              <label htmlFor="preparedDate">Prepared Date (optional):</label>
-              <input
-                type="date"
-                id="preparedDate"
-                name="preparedDate"
-                value={safety.preparedDate}
-                onChange={handleSafetyChange}
-                max={new Date().toISOString().slice(0, 10)}
-                aria-invalid={!!errors.preparedDate}
-                aria-describedby="preparedDate-error"
-              />
-              {errorFor("preparedDate")}
-            </div>
-
-            <div>
-              <label htmlFor="handlingNotes">Handling Notes (optional):</label>
-              <textarea
-                id="handlingNotes"
-                name="handlingNotes"
-                placeholder="e.g. Keep refrigerated"
-                value={safety.handlingNotes}
-                onChange={handleSafetyChange}
-                maxLength={200}
-                aria-invalid={!!errors.handlingNotes}
-                aria-describedby="handlingNotes-error"
-              />
-              {errorFor("handlingNotes")}
-            </div>
-
-            <button type="submit">
-              {editIndex === null ? "Add Listing" : "Save Changes"}
-            </button>
-          </form>
+    <main className="business-dashboard">
+      <header className="business-topbar">
+        <div className="business-brand">
+          <span className="business-brand-badge" aria-hidden="true">
+            <i className="bi bi-basket2-fill"></i>
+          </span>
+          <span className="business-brand-name">RePlate</span>
+          <span className="business-brand-pill">Business</span>
         </div>
+
+        <div className="business-account">
+          <span className="business-account-chip">
+            <i className="bi bi-shop" aria-hidden="true"></i>
+            {businessTypeLabel}
+            {userEmail && (
+              <span className="business-account-email">{userEmail}</span>
+            )}
+          </span>
+        </div>
+      </header>
+
+      <section className="business-hero">
+        <div className="business-hero-main">
+          <p className="business-hero-eyebrow">Business dashboard</p>
+          <h1>
+            {businessName ? `Welcome back, ${businessName}` : "Welcome back"}
+          </h1>
+          <p className="business-hero-sub">
+            <span className="business-hero-type">{businessTypeLabel}</span>
+            <span className="business-hero-address">
+              {heroAddress || "No address saved yet"}
+            </span>
+          </p>
+        </div>
+
+        <div className="business-hero-actions">
+          <button
+            type="button"
+            className="business-primary"
+            onClick={openAddForm}
+          >
+            + Add food listing
+          </button>
+          <a className="business-secondary" href="#business-location">
+            Update location
+          </a>
+        </div>
+      </section>
+
+      <div className="business-messages">
+        <p className="business-status" role="status" aria-live="polite" key={statusMessage}>
+          {statusMessage}
+        </p>
+        {actionError && (
+          <p className="business-alert" role="alert">
+            {actionError}
+          </p>
+        )}
       </div>
-    )}
 
-      <div className = "current-listings-left">
-        <h2>Current Listings</h2>
+      <section className="business-stats" aria-label="Listing summary">
+        <article className="business-stat">
+          <span className="business-stat-icon" aria-hidden="true">
+            <i className="bi bi-basket2-fill"></i>
+          </span>
+          <p className="business-stat-value">{activeListings}</p>
+          <h2 className="business-stat-label">Active listings</h2>
+          <p className="business-stat-hint">Marked available</p>
+        </article>
 
-        <div className = "food-listing-card-left">
-     
-        {listings.map((foodListing, listingIndex) => (
-        <div className = "food-listing-card" key={foodListing.id}>
-          {foodListing.image && (
-            <img
-              src = {foodListing.image}
-              className = "food-listing-image"
-              alt = {foodListing.foodName} 
-            />
+        <article className="business-stat">
+          <span className="business-stat-icon" aria-hidden="true">
+            <i className="bi bi-bag-check"></i>
+          </span>
+          <p className="business-stat-value">{servingsAvailable}</p>
+          <h2 className="business-stat-label">Servings available</h2>
+          <p className="business-stat-hint">Across all listings</p>
+        </article>
+
+        <article className="business-stat">
+          <span className="business-stat-icon" aria-hidden="true">
+            <i className="bi bi-geo-alt-fill"></i>
+          </span>
+          <p className="business-stat-value">
+            {pinSaved ? "Set" : "Not set"}
+          </p>
+          <h2 className="business-stat-label">Pickup location</h2>
+          <p className="business-stat-hint">
+            <a className="business-stat-link" href="#business-location">
+              Manage location
+            </a>
+          </p>
+        </article>
+
+        <article className="business-stat">
+          <span className="business-stat-icon" aria-hidden="true">
+            <i className="bi bi-image"></i>
+          </span>
+          <p className="business-stat-value">{withPhotos}</p>
+          <h2 className="business-stat-label">With photos</h2>
+          <p className="business-stat-hint">Listings with a photo</p>
+        </article>
+      </section>
+
+      <div className="business-body">
+        <section
+          className="business-listings"
+          aria-labelledby="business-listings-title"
+        >
+          <div className="business-section-head">
+            <h2 id="business-listings-title">Your food listings</h2>
+            <span className="business-count-pill">{listings.length}</span>
+            <button
+              type="button"
+              className="business-primary business-section-action"
+              onClick={openAddForm}
+            >
+              Add listing
+            </button>
+          </div>
+
+          {listingsLoading && (
+            <p className="business-loading" role="status">
+              Loading your listings...
+            </p>
           )}
 
-          <div className = "food-listing-details">
-
-            <h3 className = "food-listing-details">{foodListing.foodName}</h3>
-
-            <p>Quantity: {foodListing.quantity}</p>
-
-            <p>description: {foodListing.description}</p>
-
-            <p>Pickup Start: {foodListing.pickupStartTime}</p>
-
-            <p>Pickup End: {foodListing.pickupEndTime}</p>
-
-            {/* US31: food safety info */}
-            <p>{describeAllergens(foodListing)}</p>
-
-            {foodListing.preparedDate && (
-              <p>Prepared: {foodListing.preparedDate}</p>
-            )}
-
-            {foodListing.handlingNotes && (
-              <p>Handling: {foodListing.handlingNotes}</p>
-            )}
-
-            <div className = "food-listing-buttons">
-              <button 
-                type = "button"
-                onClick = {() => handleEdit(foodListing, listingIndex)}> Edit Listing
-              </button>
-
+          {!listingsLoading && listings.length === 0 && (
+            <div className="business-empty">
+              <span className="business-empty-icon" aria-hidden="true">
+                <i className="bi bi-basket"></i>
+              </span>
+              <h3>No food listings yet</h3>
+              <p>
+                Publish surplus food so recipients can request it and
+                volunteers can deliver it.
+              </p>
               <button
-                type = "button"
-                onClick = {() => handleRemove(listingIndex)}> Delete Listing
-                </button>
-              </div>
+                type="button"
+                className="business-primary"
+                onClick={openAddForm}
+              >
+                + Add your first listing
+              </button>
             </div>
-          </div>
-          ))}
-        </div>
+          )}
+
+          {listings.length > 0 && (
+            <div className="business-listing-grid">
+              {listings.map((listing) => (
+                <article
+                  className="business-listing-card"
+                  key={listing.id}
+                  aria-labelledby={`listing-title-${listing.id}`}
+                >
+                  <div className="business-listing-media">
+                    {listing.image ? (
+                      <img
+                        className="business-listing-image"
+                        src={listing.image}
+                        alt={listing.foodName}
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    ) : (
+                      <div className="business-listing-placeholder">
+                        <i className="bi bi-image" aria-hidden="true"></i>
+                        <span>No photo</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="business-listing-body">
+                    <h3
+                      className="business-listing-title"
+                      id={`listing-title-${listing.id}`}
+                    >
+                      {listing.foodName}
+                    </h3>
+
+                    <p
+                      className="business-listing-description"
+                      title={listing.description || undefined}
+                    >
+                      {listing.description}
+                    </p>
+
+                    <p className="business-listing-safety">
+                      <i className="bi bi-shield-check" aria-hidden="true"></i>
+                      {describeAllergens(listing)}
+                    </p>
+
+                    {(listing.preparedDate || listing.handlingNotes) && (
+                      <div className="business-chip-row">
+                        {listing.preparedDate && (
+                          <span className="business-chip">
+                            Prepared {listing.preparedDate}
+                          </span>
+                        )}
+                        {listing.handlingNotes && (
+                          <span className="business-chip">
+                            {listing.handlingNotes}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="business-listing-side">
+                    <span className="business-listing-status">
+                      {listingStatusLabel(listing.status)}
+                    </span>
+
+                    <p className="business-listing-meta">
+                      <span>
+                        <i className="bi bi-box-seam" aria-hidden="true"></i>
+                        <strong>{listing.quantity}</strong>
+                        {listing.quantity != null ? " servings" : null}
+                      </span>
+                      <span>
+                        <i className="bi bi-clock" aria-hidden="true"></i>
+                        {formatPickupWindow(listing)}
+                      </span>
+                    </p>
+
+                    <footer className="business-listing-actions">
+                      <button
+                        type="button"
+                        className="business-button business-button--ghost"
+                        onClick={() => handleEdit(listing)}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="business-button business-button--danger"
+                        onClick={() => handleRemove(listing)}
+                        disabled={deletingId === listing.id}
+                      >
+                        {deletingId === listing.id ? "Deleting..." : "Delete"}
+                      </button>
+                    </footer>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <aside className="business-sidebar">
+          <section
+            id="business-location"
+            className="business-location"
+            aria-labelledby="business-location-title"
+          >
+            <div
+              className={
+                pinSaved
+                  ? "business-location-head"
+                  : "business-location-head business-location-head--no-pin"
+              }
+            >
+              <h2 id="business-location-title">Pickup location</h2>
+              <span
+                key={locationStatus || String(pinSaved)}
+                className={
+                  pinSaved
+                    ? "business-location-chip"
+                    : "business-location-chip business-location-chip--muted"
+                }
+              >
+                {pinSaved ? "Map pin saved" : "No map pin yet"}
+              </span>
+            </div>
+
+            {!isEditingLocation ? (
+              <>
+                <div className="business-location-lines">
+                  {locationLines.line1 ? (
+                    <p className="business-location-line1">
+                      {locationLines.line1}
+                    </p>
+                  ) : (
+                    <p className="business-location-empty">
+                      No address saved yet
+                    </p>
+                  )}
+                  {locationLines.line2 && (
+                    <p className="business-location-line2">
+                      {locationLines.line2}
+                    </p>
+                  )}
+                </div>
+
+                {isLegacyOnly && (
+                  <p className="business-location-note">
+                    Saved at registration, no map pin yet.{" "}
+                    <button
+                      type="button"
+                      className="business-link-button"
+                      onClick={startLocationEdit}
+                    >
+                      Add a map location
+                    </button>
+                  </p>
+                )}
+
+                {!pinSaved && !isLegacyOnly && (
+                  <div className="business-location-map-empty">
+                    <i className="bi bi-geo-alt" aria-hidden="true"></i>
+                    <p>
+                      No map location yet. Add your street address so volunteers
+                      get an accurate pickup pin.
+                    </p>
+                    <button
+                      type="button"
+                      className="business-secondary"
+                      onClick={startLocationEdit}
+                    >
+                      Add a map location
+                    </button>
+                  </div>
+                )}
+
+                {pinSaved && savedCoordinates && (
+                  <div className="business-location-map">
+                    <MapPanel>
+                      <DeliveryRouteMap
+                        pickup={savedCoordinates}
+                        dropoff={null}
+                        zoom={15}
+                        variant="minimal"
+                        interactive={false}
+                        title="Business pickup location"
+                        pickupLabel={mapMarkerLabel}
+                      />
+                    </MapPanel>
+                    <button
+                      ref={mapTriggerRef}
+                      type="button"
+                      className="business-map-trigger"
+                      aria-label={`Open large map of ${heroAddress || "saved pickup location"}`}
+                      aria-haspopup="dialog"
+                      onClick={() => setIsMapExpanded(true)}
+                    >
+                      <span
+                        className="business-map-trigger-hint"
+                        aria-hidden="true"
+                      >
+                        <i className="bi bi-arrows-fullscreen"></i>
+                        <span>Open large map</span>
+                      </span>
+                    </button>
+                  </div>
+                )}
+
+                {isMapExpanded && pinSaved && savedCoordinates && (
+                  <div
+                    className="business-map-fullscreen"
+                    onClick={(event) => {
+                      // Backdrop clicks close; clicks inside the dialog do not.
+                      if (event.target === event.currentTarget) {
+                        setIsMapExpanded(false);
+                      }
+                    }}
+                  >
+                    <div
+                      ref={mapDialogRef}
+                      className="business-map-dialog"
+                      role="dialog"
+                      aria-modal="true"
+                      aria-labelledby="business-map-dialog-title"
+                      tabIndex={-1}
+                    >
+                      <div className="business-map-fullscreen-head">
+                        <div>
+                          <h2
+                            id="business-map-dialog-title"
+                            className="business-map-fullscreen-title"
+                          >
+                            {businessName || "Pickup location"}
+                          </h2>
+                          <p className="business-map-fullscreen-address">
+                            {heroAddress || "Saved pickup location"}
+                          </p>
+                        </div>
+                        <button
+                          ref={closeExpandedMapRef}
+                          type="button"
+                          className="business-map-fullscreen-close"
+                          aria-label="Close map"
+                          onClick={() => setIsMapExpanded(false)}
+                        >
+                          <i className="bi bi-x-lg" aria-hidden="true"></i>
+                        </button>
+                      </div>
+                      <div className="business-map-fullscreen-body">
+                        <div className="business-map-fullscreen-map">
+                          <MapPanel>
+                            <DeliveryRouteMap
+                              pickup={savedCoordinates}
+                              dropoff={null}
+                              zoom={16}
+                              variant="minimal"
+                              scrollWheelZoom
+                              title="Business pickup location"
+                              pickupLabel={mapMarkerLabel}
+                            />
+                          </MapPanel>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div className="business-location-actions">
+                  <button
+                    type="button"
+                    className="business-secondary"
+                    onClick={startLocationEdit}
+                  >
+                    Update location
+                  </button>
+                </div>
+              </>
+            ) : (
+              <form
+                className="business-location-form"
+                onSubmit={handleSaveLocation}
+                noValidate
+              >
+                <div className="business-field business-field--wide">
+                  <label htmlFor="business-address-search">
+                    Search for your address
+                  </label>
+                  <input
+                    id="business-address-search"
+                    type="search"
+                    value={addressQuery}
+                    onChange={handleSearchChange}
+                    placeholder="Start typing a street address"
+                    autoComplete="off"
+                  />
+                  {isSearching && (
+                    <p className="business-search-status" role="status">
+                      Searching addresses...
+                    </p>
+                  )}
+                  {searchError && (
+                    <p className="business-error" role="alert">
+                      {searchError}
+                    </p>
+                  )}
+                  {suggestions.length > 0 && (
+                    <ul
+                      className="business-suggestion-list"
+                      aria-label="Address suggestions"
+                    >
+                      {suggestions.map((suggestion) => (
+                        <li key={suggestion.id}>
+                          <button
+                            type="button"
+                            className="business-suggestion"
+                            onClick={() => handleSelectSuggestion(suggestion)}
+                          >
+                            {suggestion.label}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                <div className="business-location-preview">
+                  {locationCoordinates ? (
+                    <>
+                      <MapPanel>
+                        <DeliveryRouteMap
+                          pickup={locationCoordinates}
+                          dropoff={null}
+                          zoom={16}
+                          variant="minimal"
+                          title="Selected business location"
+                          pickupLabel="Selected location"
+                        />
+                      </MapPanel>
+                      <p className="business-location-preview-note">
+                        Preview of the selected address. Save the location to
+                        keep this pin.
+                      </p>
+                    </>
+                  ) : (
+                    <p className="business-location-preview-note business-location-preview-note--empty">
+                      Search for or choose an address above to preview it on the
+                      map.
+                    </p>
+                  )}
+                </div>
+
+                <div className="business-form-grid">
+                  <div className="business-field business-field--wide">
+                    <label htmlFor="business-location-street">
+                      Street address
+                    </label>
+                    <input
+                      id="business-location-street"
+                      name="street"
+                      type="text"
+                      value={addressForm.street}
+                      onChange={handleAddressFieldChange}
+                      aria-invalid={Boolean(locationErrors.street)}
+                      aria-describedby="business-location-street-error"
+                    />
+                    {locationErrorFor("street")}
+                  </div>
+
+                  <div className="business-field">
+                    <label htmlFor="business-location-unit">
+                      Suite / Unit / Floor (optional)
+                    </label>
+                    <input
+                      id="business-location-unit"
+                      name="unit"
+                      type="text"
+                      value={addressForm.unit}
+                      onChange={handleAddressFieldChange}
+                    />
+                  </div>
+
+                  <div className="business-field">
+                    <label htmlFor="business-location-city">City</label>
+                    <input
+                      id="business-location-city"
+                      name="city"
+                      type="text"
+                      value={addressForm.city}
+                      onChange={handleAddressFieldChange}
+                      aria-invalid={Boolean(locationErrors.city)}
+                      aria-describedby="business-location-city-error"
+                    />
+                    {locationErrorFor("city")}
+                  </div>
+
+                  <div className="business-field">
+                    <label htmlFor="business-location-state">State</label>
+                    <input
+                      id="business-location-state"
+                      name="state"
+                      type="text"
+                      value={addressForm.state}
+                      onChange={handleAddressFieldChange}
+                      aria-invalid={Boolean(locationErrors.state)}
+                      aria-describedby="business-location-state-error"
+                    />
+                    {locationErrorFor("state")}
+                  </div>
+
+                  <div className="business-field">
+                    <label htmlFor="business-location-zip">ZIP code</label>
+                    <input
+                      id="business-location-zip"
+                      name="zip"
+                      type="text"
+                      inputMode="numeric"
+                      value={addressForm.zip}
+                      onChange={handleAddressFieldChange}
+                      aria-invalid={Boolean(locationErrors.zip)}
+                      aria-describedby="business-location-zip-error"
+                    />
+                    {locationErrorFor("zip")}
+                  </div>
+                </div>
+
+                {listings.length > 0 && (
+                  <label className="business-checkbox" htmlFor="business-location-sync">
+                    <input
+                      id="business-location-sync"
+                      type="checkbox"
+                      checked={syncListings}
+                      onChange={(event) => setSyncListings(event.target.checked)}
+                    />
+                    Also update pickup details on my {listings.length} listing(s)
+                  </label>
+                )}
+
+                <div className="business-location-actions">
+                  <button
+                    type="button"
+                    className="business-secondary"
+                    onClick={cancelLocationEdit}
+                    disabled={isSavingLocation}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="business-primary"
+                    disabled={isSavingLocation}
+                  >
+                    {isSavingLocation ? "Saving..." : "Save location"}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {locationStatus && (
+              <p className="business-status" role="status" aria-live="polite">
+                {locationStatus}
+              </p>
+            )}
+            {locationPinNote && (
+              <p className="business-location-note" role="status">
+                {locationPinNote}
+              </p>
+            )}
+            {backfillNotice && (
+              <p className="business-location-note" role="status">
+                {backfillNotice}
+              </p>
+            )}
+            {locationError && (
+              <p className="business-alert" role="alert">
+                {locationError}
+              </p>
+            )}
+          </section>
+
+          <section className="business-info" aria-labelledby="business-info-title">
+            <h2 id="business-info-title">How this reaches volunteers</h2>
+            <ul className="business-info-list">
+              <li>
+                <i className="bi bi-geo-alt" aria-hidden="true"></i>
+                <span>
+                  Your pickup address, area and map pin are copied onto every
+                  listing you add or edit.
+                </span>
+              </li>
+              <li>
+                <i className="bi bi-bicycle" aria-hidden="true"></i>
+                <span>
+                  Volunteers see the pickup and drop-off stops for each delivery
+                  they accept.
+                </span>
+              </li>
+              <li>
+                <i className="bi bi-people" aria-hidden="true"></i>
+                <span>
+                  Recipients see the food details, allergens and pickup window
+                  you publish.
+                </span>
+              </li>
+            </ul>
+            {!pinSaved && (
+              <p className="business-info-note">
+                Add a map location so volunteers get exact directions.
+              </p>
+            )}
+          </section>
+        </aside>
       </div>
+
+      {isModalOpen && (
+        <div className="business-modal-backdrop" onClick={closeModal}>
+          <div
+            className="business-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="listing-dialog-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <header className="business-modal-header">
+              <h2 id="listing-dialog-title">
+                {editingId === null ? "Add food listing" : "Edit food listing"}
+              </h2>
+              <button
+                type="button"
+                className="business-modal-close"
+                onClick={closeModal}
+                aria-label="Close dialog"
+              >
+                <i className="bi bi-x-lg" aria-hidden="true"></i>
+              </button>
+            </header>
+
+            <form className="business-modal-form" onSubmit={handleSubmit} noValidate>
+              <div className="business-form-grid">
+                <div className="business-field business-field--wide">
+                  <label htmlFor="foodName">Food name</label>
+                  <input
+                    ref={nameInputRef}
+                    id="foodName"
+                    name="foodName"
+                    type="text"
+                    value={form.foodName}
+                    onChange={handleChange}
+                    aria-invalid={Boolean(errors.foodName)}
+                    aria-describedby="foodName-error"
+                  />
+                  {errorFor("foodName")}
+                </div>
+
+                <div className="business-field">
+                  <label htmlFor="quantity">Quantity</label>
+                  <input
+                    id="quantity"
+                    name="quantity"
+                    type="number"
+                    value={form.quantity}
+                    onChange={handleChange}
+                    aria-invalid={Boolean(errors.quantity)}
+                    aria-describedby="quantity-error"
+                  />
+                  {errorFor("quantity")}
+                </div>
+
+                <div className="business-field business-field--wide">
+                  <label htmlFor="description">Description</label>
+                  <textarea
+                    id="description"
+                    name="description"
+                    value={form.description}
+                    onChange={handleChange}
+                    aria-invalid={Boolean(errors.description)}
+                    aria-describedby="description-error"
+                  />
+                  {errorFor("description")}
+                </div>
+
+                <div className="business-field">
+                  <label htmlFor="pickupStartTime">Pickup start time</label>
+                  <input
+                    id="pickupStartTime"
+                    name="pickupStartTime"
+                    type="datetime-local"
+                    value={form.pickupStartTime}
+                    onChange={handleChange}
+                    aria-invalid={Boolean(errors.pickupStartTime)}
+                    aria-describedby="pickupStartTime-error"
+                  />
+                  {errorFor("pickupStartTime")}
+                </div>
+
+                <div className="business-field">
+                  <label htmlFor="pickupEndTime">Pickup end time</label>
+                  <input
+                    id="pickupEndTime"
+                    name="pickupEndTime"
+                    type="datetime-local"
+                    value={form.pickupEndTime}
+                    onChange={handleChange}
+                    aria-invalid={Boolean(errors.pickupEndTime)}
+                    aria-describedby="pickupEndTime-error"
+                  />
+                  {errorFor("pickupEndTime")}
+                </div>
+
+                <div className="business-field business-field--wide">
+                  <label htmlFor="foodImage">Photo</label>
+                  <div className="business-image-field">
+                    <label htmlFor="foodImage" className="business-image-label">
+                      {imagePreview ? (
+                        <img
+                          src={imagePreview}
+                          alt="Food preview"
+                          className="business-image-preview"
+                        />
+                      ) : (
+                        <>
+                          <i
+                            className="bi bi-image business-image-icon"
+                            aria-hidden="true"
+                          ></i>
+                          <span>Add photo</span>
+                          <small>Click to upload PNG or JPG</small>
+                        </>
+                      )}
+                    </label>
+                    <input
+                      id="foodImage"
+                      name="foodImage"
+                      type="file"
+                      accept="image/png, image/jpeg"
+                      onChange={handleImageChange}
+                      aria-describedby="foodImage-error"
+                      className="business-image-input"
+                    />
+                  </div>
+                  {errors.image ? (
+                    <p id="foodImage-error" className="business-error" role="alert">
+                      {errors.image}
+                    </p>
+                  ) : (
+                    <p id="foodImage-error" className="business-hint">
+                      PNG or JPG, kept under the size limit.
+                    </p>
+                  )}
+                </div>
+
+                <fieldset
+                  className="business-allergen-fieldset business-field--wide"
+                  aria-describedby="allergens-error"
+                >
+                  <legend>Allergens</legend>
+
+                  <label className="business-checkbox" htmlFor="noAllergens">
+                    <input
+                      id="noAllergens"
+                      type="checkbox"
+                      checked={safety.noAllergens}
+                      onChange={toggleNoAllergens}
+                    />
+                    No major allergens
+                  </label>
+
+                  <div className="business-allergen-grid">
+                    {ALLERGENS.map((allergen) => (
+                      <label key={allergen} className="business-checkbox">
+                        <input
+                          type="checkbox"
+                          checked={safety.allergens.includes(allergen)}
+                          onChange={() => toggleAllergen(allergen)}
+                          disabled={safety.noAllergens}
+                        />
+                        {allergen}
+                      </label>
+                    ))}
+                  </div>
+                  {errorFor("allergens")}
+                </fieldset>
+
+                <div className="business-field">
+                  <label htmlFor="preparedDate">Prepared date (optional)</label>
+                  <input
+                    id="preparedDate"
+                    name="preparedDate"
+                    type="date"
+                    value={safety.preparedDate}
+                    onChange={handleSafetyChange}
+                    max={new Date().toISOString().slice(0, 10)}
+                    aria-invalid={Boolean(errors.preparedDate)}
+                    aria-describedby="preparedDate-error"
+                  />
+                  {errorFor("preparedDate")}
+                </div>
+
+                <div className="business-field business-field--wide">
+                  <label htmlFor="handlingNotes">
+                    Handling notes (optional)
+                  </label>
+                  <textarea
+                    id="handlingNotes"
+                    name="handlingNotes"
+                    placeholder="e.g. Keep refrigerated"
+                    value={safety.handlingNotes}
+                    onChange={handleSafetyChange}
+                    maxLength={200}
+                    aria-invalid={Boolean(errors.handlingNotes)}
+                    aria-describedby="handlingNotes-error"
+                  />
+                  {errorFor("handlingNotes")}
+                </div>
+              </div>
+
+              {formError && (
+                <p
+                  className="business-form-message business-form-message--error"
+                  role="alert"
+                >
+                  {formError}
+                </p>
+              )}
+              {formStatus && (
+                <p
+                  className="business-form-message business-form-message--success"
+                  role="status"
+                  key={formStatus}
+                >
+                  {formStatus}
+                </p>
+              )}
+
+              <footer className="business-modal-footer">
+                <button
+                  type="button"
+                  className="business-secondary"
+                  onClick={closeModal}
+                  disabled={isSaving}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="business-primary"
+                  disabled={isSaving}
+                >
+                  {isSaving
+                    ? "Saving..."
+                    : editingId === null
+                      ? "Add listing"
+                      : "Save changes"}
+                </button>
+              </footer>
+            </form>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
