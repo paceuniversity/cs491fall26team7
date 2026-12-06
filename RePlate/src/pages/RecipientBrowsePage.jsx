@@ -2,6 +2,7 @@ import {useState, useEffect, useRef} from "react";
 import { auth, db } from "../firebase";
 import {collection,query,where,onSnapshot,doc,getDoc,updateDoc,deleteField,serverTimestamp} from "firebase/firestore";
 import {onAuthStateChanged } from "firebase/auth";
+import { describeAllergens } from "../services/foodSafety";
 import "./RecipientBrowsePage.css"; 
 
 function formatPickupTime(dataTime) {
@@ -13,6 +14,17 @@ function formatPickupTime(dataTime) {
         day: "numeric",
         hour: "numeric",
         minute: "2-digit"
+    });
+}
+
+// US31: format the prepared date, e.g. "December 5, 2026"
+function formatPreparedDate(dateString) {
+    if (!dateString) return "";
+    // Add a time so the date isn't shifted by time zones
+    return new Date(`${dateString}T12:00:00`).toLocaleDateString("en-US", {
+        month: "long",
+        day: "numeric",
+        year: "numeric"
     });
 }
  
@@ -356,6 +368,11 @@ useEffect(() => {
                                 <p>{listing.description}</p>
                                 <p>Pickup Start: {formatPickupTime(listing.pickupStartTime)}</p>
                                 <p>Pickup End: {formatPickupTime(listing.pickupEndTime)}</p>
+                                {/* US31: allergen info on every card */}
+                                <p className = "food-allergens">
+                                    <i className = "bi bi-exclamation-triangle" aria-hidden="true"></i>{" "}
+                                    {describeAllergens(listing)}
+                                </p>
                                 <button
                                 type = "button"
                                 className = "request-food-button"
@@ -406,6 +423,18 @@ useEffect(() => {
                             <p>Pickup End: {formatPickupTime(selectedListing.pickupEndTime)}</p>
                         </div>
 
+{/* US31: Food safety information */}
+                        <div className = "food-safety-info" aria-labelledby = "food-safety-title">
+                            <h4 id = "food-safety-title">Food Safety</h4>
+                            <p><strong>Allergens:</strong> {describeAllergens(selectedListing)}</p>
+                            {selectedListing.preparedDate && (
+                                <p><strong>Prepared:</strong> {formatPreparedDate(selectedListing.preparedDate)}</p>
+                            )}
+                            {selectedListing.handlingNotes && (
+                                <p><strong>Handling:</strong> {selectedListing.handlingNotes}</p>
+                            )}
+                        </div>
+
                         <div className="request-method-options">
                             <button
                             type = "button"
@@ -440,5 +469,3 @@ useEffect(() => {
         </main>
     );
 }
-
-
