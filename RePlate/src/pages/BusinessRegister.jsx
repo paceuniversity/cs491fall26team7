@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { registerAccount, friendlyAuthError } from "../services/accountService";
+import { validatePassword, PASSWORD_HINT } from "../services/passwordPolicy";
 import "../Register.css";
 import "./BusinessRegister.css";
 
@@ -17,8 +18,10 @@ function validate(form) {
   if (!/^\S+@\S+\.\S+$/.test(form.email)) {
     errors.email = "Please enter a valid email address.";
   }
-  if (form.password.length < 8) {
-    errors.password = "Password must be at least 8 characters.";
+  // US42: shared password rule
+  const passwordError = validatePassword(form.password, form.email);
+  if (passwordError) {
+    errors.password = passwordError;
   }
   return errors;
 }
@@ -140,9 +143,10 @@ export default function BusinessRegister({ setPage }) {
                 <label htmlFor="password">Password</label>
                 <input id="password" name="password" type="password"
                   placeholder="At least 8 characters"
+                  autoComplete="new-password"
                   value={form.password} onChange={handleChange}
-                  aria-invalid={!!errors.password} aria-describedby="password-error" />
-                <span className="input-hint">Use at least 8 characters.</span>
+                  aria-invalid={!!errors.password} aria-describedby="password-hint password-error" />
+                <span id="password-hint" className="input-hint">{PASSWORD_HINT}</span>
                 {errorFor("password")}
               </div>
 
