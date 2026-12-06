@@ -15,17 +15,7 @@ The React Compiler is not enabled on this template because of its impact on dev 
 
 If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
 
-## Environment variables / Maps setup
+## Maps
 
-The business location maps use CARTO's light-grey Positron basemap, which needs a
-free CARTO basemaps API key.
-
-1. Copy the example file: `cp .env.example .env.local`
-2. Create a key at <https://carto.com/basemaps/apikey/> and paste it after
-   `VITE_CARTO_API_KEY=` in `.env.local`.
-3. Restart the dev server (`npm run dev`) so Vite picks up the new variable.
-
-`.env.local` is git-ignored; never commit a real key. Without a key the maps
-fall back to the OSM-derived tiles (OpenStreetMap Germany, then OSM France HOT),
-because CARTO answers keyless Positron requests with an "API KEY REQUIRED"
-placeholder image instead of map tiles, so the key is required for Positron.
+The maps use OSM-derived tiles (OpenStreetMap Germany, with OSM France HOT as
+the fallback) and need no API key or environment setup.

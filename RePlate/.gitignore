@@ -12,7 +12,7 @@ dist
 dist-ssr
 *.local
 
-# Local environment overrides, including the CARTO maps key
+# Local environment overrides
 .env.local
 
 # Editor directories and files
