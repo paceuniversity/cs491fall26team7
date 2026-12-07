@@ -1,4 +1,10 @@
-import { doc, serverTimestamp, setDoc, writeBatch } from "firebase/firestore";
+import {
+  doc,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  writeBatch,
+} from "firebase/firestore";
 import { db } from "../firebase";
 import {
   composeAddressLine,
@@ -6,6 +12,7 @@ import {
   listingPickupSnapshot,
   normalizeStoredLocation,
 } from "../domain/businessLocation";
+import { buildRelistPayload, validateRelistWindow } from "../domain/relisting";
 
 export async function saveBusinessLocation(uid, location, { businessName } = {}) {
   // Accepted so callers can reuse one options object for this call and for
@@ -76,4 +83,35 @@ export async function updateListingsPickupSnapshot(
 
   await batch.commit();
   return listingIds.length;
+}
+
+export async function relistListing(
+  listingId,
+  { pickupStartTime, pickupEndTime, ...editable } = {},
+  { now = new Date(), listing = null } = {},
+) {
+  if (!listingId) {
+    throw new Error("A listing id is required to relist.");
+  }
+
+  const pickupWindow = { pickupStartTime, pickupEndTime };
+  const validation = validateRelistWindow(pickupWindow, now);
+  if (!validation.valid) {
+    const error = new Error(validation.message);
+    error.details = validation;
+    throw error;
+  }
+
+  // With the original listing supplied, only genuine edits reach the write.
+  // Without it there is nothing to compare against, so undefined values are
+  // still dropped and everything else the caller passed is written.
+  const payload = buildRelistPayload(listing, pickupWindow, editable);
+
+  // Same document, new window: updateDoc never creates a duplicate listing.
+  await updateDoc(doc(db, "foodListings", listingId), {
+    ...payload,
+    updatedAt: serverTimestamp(),
+  });
+
+  return { id: listingId, ...payload };
 }

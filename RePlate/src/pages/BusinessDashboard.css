@@ -74,27 +74,6 @@
   min-width: 0;
 }
 
-.business-brand-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 44px;
-  height: 44px;
-  color: #ffffff;
-  font-size: 1.25rem;
-  background: linear-gradient(135deg, var(--biz-teal), var(--biz-navy));
-  border-radius: 14px;
-  box-shadow: 0 8px 18px rgb(10 100 125 / 24%);
-}
-
-.business-brand-name {
-  color: var(--biz-navy);
-  font-size: 1.15rem;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-}
-
 .business-brand-pill {
   padding: 5px 11px;
   color: #0f6b4f;
@@ -114,28 +93,115 @@
   min-width: 0;
 }
 
-.business-account-chip {
+/* Clickable business identity: the account menu opener, matching the homepage
+   account affordance (mint circle, teal person icon). */
+.business-identity-button {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   max-width: 100%;
   min-width: 0;
-  padding: 8px 14px;
+  padding: 5px 16px 5px 5px;
   color: var(--biz-navy);
-  font-size: 0.85rem;
-  font-weight: 700;
+  font: inherit;
+  text-align: left;
   background: var(--biz-soft);
   border: 1px solid var(--biz-border);
   border-radius: 999px;
+  cursor: pointer;
+  transition:
+    background 160ms ease,
+    border-color 160ms ease;
 }
 
-.business-account-email {
+.business-identity-button:hover {
+  background: #eaf4ef;
+  border-color: #bcd8cc;
+}
+
+.business-identity-button:focus-visible {
+  outline: 3px solid #8eae92;
+  outline-offset: 2px;
+}
+
+.business-identity-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  color: #17c59c;
+  font-size: 26px;
+  line-height: 1;
+  background: #e8f3ef;
+  border-radius: 50%;
+}
+
+.business-identity-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.business-identity-text strong {
+  overflow: hidden;
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.business-identity-text small {
   overflow: hidden;
   color: var(--biz-muted);
-  font-size: 0.82rem;
+  font-size: 0.76rem;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .business-identity-button {
+    padding: 4px 12px 4px 4px;
+  }
+
+  .business-identity-avatar {
+    width: 34px;
+    height: 34px;
+    font-size: 22px;
+  }
+}
+
+/* Signed-out panel: shown instead of the dashboard when there is no session. */
+.business-signed-out {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 520px;
+  margin: 24px auto;
+  padding: 32px;
+  text-align: center;
+  background: var(--biz-surface);
+  border: 1px solid var(--biz-border);
+  border-radius: 20px;
+  box-shadow: 0 12px 28px rgb(36 61 50 / 9%);
+}
+
+.business-signed-out h1 {
+  margin: 0;
+  color: var(--biz-navy);
+  font-size: 1.3rem;
+}
+
+.business-signed-out p {
+  max-width: 46ch;
+  margin: 0;
+  color: var(--biz-muted);
+  font-size: 0.92rem;
+  line-height: 1.5;
 }
 
 /* Hero */
@@ -520,6 +586,94 @@
   font-size: 0.9rem;
 }
 
+/* Active / Expired tab switcher */
+
+.business-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 16px;
+  padding: 4px;
+  overflow-x: auto;
+  background: var(--biz-soft);
+  border: 1px solid var(--biz-border);
+  border-radius: 999px;
+  scrollbar-width: none;
+}
+
+.business-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.business-tab {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  color: var(--biz-muted);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  white-space: nowrap;
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    background 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.business-tab:hover {
+  color: var(--biz-navy);
+  background: #eaf4ef;
+}
+
+.business-tab[aria-selected="true"] {
+  color: #0f6b4f;
+  background: var(--biz-surface);
+  box-shadow: 0 4px 12px rgb(36 61 50 / 12%);
+}
+
+.business-tab:focus-visible {
+  outline: 3px solid #8eae92;
+  outline-offset: 2px;
+}
+
+.business-tab-count {
+  min-width: 22px;
+  padding: 1px 7px;
+  color: var(--biz-navy);
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-align: center;
+  background: #e7f2f7;
+  border: 1px solid #c9e0ea;
+  border-radius: 999px;
+}
+
+.business-tab[aria-selected="true"] .business-tab-count {
+  color: #0f6b4f;
+  background: #eafaf3;
+  border-color: var(--biz-teal);
+}
+
+/* Narrow screens: the tab row scrolls horizontally instead of wrapping. */
+@media (max-width: 420px) {
+  .business-tabs {
+    gap: 3px;
+    padding: 3px;
+    border-radius: 16px;
+  }
+
+  .business-tab {
+    gap: 6px;
+    padding: 7px 12px;
+    font-size: 0.84rem;
+  }
+}
+
 .business-loading {
   margin: 18px 0;
   color: var(--biz-muted);
@@ -619,6 +773,49 @@
   animation: biz-dot-pulse 2.6s ease-in-out infinite;
 }
 
+/* Expired cards: muted amber tone, no dimming and no pulsing dot. */
+.business-listing-card--expired {
+  background: #fffdf8;
+  border-color: #e7d3b4;
+}
+
+.business-listing-card--expired .business-listing-side {
+  background: linear-gradient(180deg, #fffdf8, #fdf5e8);
+  border-left-color: #efe1c9;
+}
+
+.business-listing-status--expired {
+  color: #8a5a00;
+  background: rgb(255 252 244 / 94%);
+  border-color: #e7cd9a;
+  box-shadow: 0 4px 12px rgb(12 40 33 / 12%);
+}
+
+.business-listing-status--expired::before {
+  background: #b98b45;
+  animation: none;
+}
+
+@keyframes biz-dot-pulse-expired {
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 rgb(185 139 69 / 55%);
+  }
+
+  50% {
+    opacity: 0.62;
+    box-shadow: 0 0 0 5px rgb(185 139 69 / 0%);
+  }
+}
+
+/* The static amber dot above is the reduced-motion fallback. */
+@media (prefers-reduced-motion: no-preference) {
+  .business-listing-status--expired::before {
+    animation: biz-dot-pulse-expired 2.2s ease-in-out infinite;
+  }
+}
+
 .business-listing-side {
   display: flex;
   flex-direction: column;
@@ -651,11 +848,18 @@
 }
 
 .business-listing-meta {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
+  min-height: 24px;
   margin: 0;
   color: var(--biz-muted);
   font-size: 0.85rem;
+}
+
+.business-listing-meta .countdown-badge {
+  margin-left: 4px;
 }
 
 .business-listing-meta span {
@@ -743,6 +947,23 @@
   border-color: #b9d6cb;
 }
 
+/* Relist is the main recovery action, so it spans the row above Edit/Delete. */
+.business-listing-actions .business-button--relist {
+  grid-column: 1 / -1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #ffffff;
+  background: var(--biz-green);
+  border-color: var(--biz-green);
+}
+
+.business-listing-actions .business-button--relist:hover:not(:disabled) {
+  background: #2f5f4e;
+  border-color: #2f5f4e;
+}
+
 .business-listing-actions .business-button--danger {
   color: #a63f3b;
   background: #fff7f6;
@@ -787,6 +1008,16 @@
   color: var(--biz-muted);
   font-size: 0.92rem;
   line-height: 1.55;
+}
+
+/* Calm, neutral companion to the expired tab. */
+.business-empty--expired {
+  background: #fbfaf7;
+  border-color: #ded6c8;
+}
+
+.business-empty--expired .business-empty-icon {
+  color: #a08a63;
 }
 
 /* Sidebar */
@@ -1428,6 +1659,18 @@
   font-size: 1.2rem;
 }
 
+.business-dashboard .business-modal-note {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 10px 24px;
+  color: #6b4a00;
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.45;
+  background: #fff8e6;
+  border-bottom: 1px solid #f0d58c;
+}
+
 .business-dashboard .business-modal-close {
   display: inline-flex;
   align-items: center;
@@ -1720,9 +1963,13 @@
     width: 100%;
   }
 
-  .business-account-chip {
+  .business-identity-button {
     width: 100%;
-    justify-content: space-between;
+  }
+
+  .business-identity-text strong,
+  .business-identity-text small {
+    max-width: 100%;
   }
 
   .business-hero {

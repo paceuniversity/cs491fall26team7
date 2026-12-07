@@ -1,7 +1,7 @@
 //User story 15: As a business, I want to publish available surplus food listinfs so that eligible recipients can request food before it goes to waste.
 //User story 16: As a business, I want to update or remove my food listings so that recipients only see food that is available.
 //User story 31: As a business, I want to provide food safety information so that recipients understand allergens and handling details.
-import { lazy, useEffect, useRef, useState } from "react";
+import { lazy, useEffect, useMemo, useRef, useState } from "react";
 import { auth, db } from "../firebase";
 import {
   addDoc,
@@ -31,8 +31,15 @@ import {
 } from "../domain/businessLocation";
 import { searchAddresses } from "../services/geocodingService";
 import MapPanel from "../components/MapPanel.jsx";
+import CountdownBadge from "../components/CountdownBadge";
+import RePlateLogo from "../components/RePlateLogo";
+import AccountMenu from "../components/AccountMenu";
+import useNow from "../hooks/useNow";
+import { PHASES, getListingPhase } from "../domain/listingLifecycle";
+import { buildRelistPayload, validateRelistWindow } from "../domain/relisting";
 import {
   saveBusinessLocation,
+  relistListing,
   updateListingsPickupSnapshot,
 } from "../services/businessService";
 import "./BusinessDashboard.css";
@@ -40,6 +47,23 @@ import "./BusinessDashboard.css";
 const DeliveryRouteMap = lazy(() =>
   import("../components/DeliveryRouteMap.jsx"),
 );
+
+// The listings panel is phase-derived: "active" covers upcoming, open and
+// unknown (missing/invalid pickup times), "expired" only covers ended windows.
+const LISTING_TABS = Object.freeze([
+  { id: "active", label: "Active" },
+  { id: "expired", label: "Expired" },
+]);
+const TAB_PANEL_ID = "business-listings-panel";
+const TAB_ID_PREFIX = "business-listing-tab-";
+
+// Relisting only re-runs the food-safety rules when one of these actually changed.
+const RELIST_SAFETY_FIELDS = [
+  "allergens",
+  "noAllergens",
+  "preparedDate",
+  "handlingNotes",
+];
 
 const EMPTY_FORM = {
   foodName: "",
@@ -149,7 +173,7 @@ function coordinatesOf(location) {
     : null;
 }
 
-export default function BusinessDashboard() {
+export default function BusinessDashboard({ onNavigate = () => {} }) {
   const user = auth.currentUser;
   const userId = user?.uid ?? "";
 
@@ -172,6 +196,9 @@ export default function BusinessDashboard() {
   const [deletingId, setDeletingId] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
   const [actionError, setActionError] = useState("");
+  const [listingTab, setListingTab] = useState("active");
+  const [relistId, setRelistId] = useState(null);
+  const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
 
   const [isEditingLocation, setIsEditingLocation] = useState(false);
   const [addressForm, setAddressForm] = useState({ ...EMPTY_ADDRESS_FORM });
@@ -194,10 +221,12 @@ export default function BusinessDashboard() {
   const closeExpandedMapRef = useRef(null);
   const mapTriggerRef = useRef(null);
   const mapDialogRef = useRef(null);
+  const listingTabRefs = useRef({});
 
   const businessName = profile?.businessName?.trim() ?? "";
   const businessTypeLabel = businessTypeLabelFor(profile?.businessType);
   const userEmail = user?.email ?? "";
+
 
   const storedLocation = normalizeStoredLocation(profile?.location);
   const legacyAddress =
@@ -220,11 +249,33 @@ export default function BusinessDashboard() {
     [businessName, heroAddress].filter(Boolean).join(" · ") ||
     "Pickup location";
 
-  const activeListings = listings.filter(
-    (listing) => listing.status === "available",
-  ).length;
-  const servingsAvailable = listings.reduce(
-    (total, listing) => total + (Number(listing.quantity) || 0),
+  const now = useNow(30000);
+
+  const listingEntries = useMemo(
+    () =>
+      listings.map((listing) => ({
+        listing,
+        phase: getListingPhase(listing, now),
+      })),
+    [listings, now],
+  );
+
+  // Missing or invalid pickup times resolve to "unknown" and stay in Active with
+  // their existing status label: they must never be filed as expired.
+  const activeTabEntries = useMemo(
+    () => listingEntries.filter(({ phase }) => phase !== PHASES.EXPIRED),
+    [listingEntries],
+  );
+  const expiredTabEntries = useMemo(
+    () => listingEntries.filter(({ phase }) => phase === PHASES.EXPIRED),
+    [listingEntries],
+  );
+  const visibleEntries =
+    listingTab === "expired" ? expiredTabEntries : activeTabEntries;
+
+  const activeListings = activeTabEntries.length;
+  const servingsAvailable = activeTabEntries.reduce(
+    (total, { listing }) => total + (Number(listing.quantity) || 0),
     0,
   );
   const withPhotos = listings.filter((listing) => Boolean(listing.image)).length;
@@ -480,6 +531,39 @@ export default function BusinessDashboard() {
     setImageData("");
     setEditingId(null);
     setEditingOriginal(null);
+    setRelistId(null);
+  }
+
+  function handleListingTabKeyDown(event) {
+    const { key } = event;
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(key)) return;
+
+    event.preventDefault();
+    const currentIndex = LISTING_TABS.findIndex((tab) => tab.id === listingTab);
+    let nextIndex;
+
+    if (key === "ArrowRight") {
+      nextIndex = (currentIndex + 1) % LISTING_TABS.length;
+    } else if (key === "ArrowLeft") {
+      nextIndex =
+        (currentIndex - 1 + LISTING_TABS.length) % LISTING_TABS.length;
+    } else if (key === "Home") {
+      nextIndex = 0;
+    } else {
+      nextIndex = LISTING_TABS.length - 1;
+    }
+
+    const nextTab = LISTING_TABS[nextIndex].id;
+    setListingTab(nextTab);
+    listingTabRefs.current[nextTab]?.focus();
+  }
+
+  function openAccountMenu() {
+    setIsAccountMenuOpen(true);
+  }
+
+  function closeAccountMenu() {
+    setIsAccountMenuOpen(false);
   }
 
   function openAddForm() {
@@ -514,12 +598,24 @@ export default function BusinessDashboard() {
     setIsModalOpen(true);
   }
 
+  function openRelistForm(listing) {
+    handleEdit(listing);
+    // The old window has ended, so both times must be chosen fresh.
+    setForm((current) => ({
+      ...current,
+      pickupStartTime: "",
+      pickupEndTime: "",
+    }));
+    setRelistId(listing.id);
+  }
+
   function closeModal() {
     if (isSaving) return;
     setIsModalOpen(false);
     setErrors({});
     setFormError("");
     setFormStatus("");
+    setRelistId(null);
   }
 
   // Moves focus to the first invalid control after the inline errors render.
@@ -603,8 +699,95 @@ export default function BusinessDashboard() {
     reader.readAsDataURL(file);
   }
 
+  // Relist mode writes the new pickup window only: the food details already on
+  // the document stay exactly as they are.
+  async function handleRelistSubmit() {
+    setFormError("");
+    setFormStatus("");
+
+    const pickupWindow = {
+      pickupStartTime: form.pickupStartTime,
+      pickupEndTime: form.pickupEndTime,
+    };
+    const windowCheck = validateRelistWindow(pickupWindow);
+
+    // Only real edits to the food details are sent, so untouched fields are
+    // never rewritten and an untouched legacy allergen state never blocks.
+    const payloadPreview = buildRelistPayload(editingOriginal, pickupWindow, {
+      foodName: form.foodName,
+      quantity: Number(form.quantity),
+      description: form.description,
+      allergens: safety.allergens,
+      noAllergens: safety.noAllergens,
+      preparedDate: safety.preparedDate,
+      handlingNotes: safety.handlingNotes.trim(),
+      image: imageData,
+    });
+
+    const safetyChanged = RELIST_SAFETY_FIELDS.some(
+      (field) => field in payloadPreview,
+    );
+    const newErrors = safetyChanged ? { ...validateFoodSafety(safety) } : {};
+
+    if (windowCheck.errors.start) {
+      newErrors.pickupStartTime = windowCheck.errors.start;
+    }
+    if (windowCheck.errors.end) {
+      newErrors.pickupEndTime = windowCheck.errors.end;
+    }
+    if (windowCheck.errors.window) {
+      newErrors.pickupWindow = windowCheck.errors.window;
+    }
+
+    setErrors(newErrors);
+
+    if (Object.keys(newErrors).length > 0) {
+      setFormError(
+        windowCheck.valid
+          ? "Please fix the highlighted fields before saving."
+          : windowCheck.message,
+      );
+      window.requestAnimationFrame(() => focusFirstInvalidControl(newErrors));
+      return;
+    }
+
+    const changedFields = { ...payloadPreview };
+    delete changedFields.pickupStartTime;
+    delete changedFields.pickupEndTime;
+    delete changedFields.status;
+
+    setIsSaving(true);
+    setActionError("");
+    setStatusMessage("");
+
+    try {
+      await relistListing(
+        relistId,
+        { ...pickupWindow, ...changedFields },
+        { listing: editingOriginal },
+      );
+      resetListingForm();
+      setIsModalOpen(false);
+      setListingTab("active");
+      setStatusMessage("Listing relisted.");
+    } catch (error) {
+      console.error("Can't relist food listing:", error);
+      setFormError(
+        error?.message || "This listing could not be relisted. Please try again.",
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
+
+    if (relistId) {
+      await handleRelistSubmit();
+      return;
+    }
+
     setFormError("");
     setFormStatus("");
 
@@ -831,14 +1014,24 @@ export default function BusinessDashboard() {
     }
   }
 
-  if (!userId) {
+  // Nothing on this page works without a session, so signed-out visitors get a
+  // way back in instead of an empty dashboard shell.
+  if (!user) {
     return (
       <main className="business-dashboard">
-        <section className="business-notice">
-          <h1>Business dashboard</h1>
-          <p role="alert">
-            Sign in with a business account to manage your food listings.
+        <section className="business-signed-out">
+          <h1>Sign in to manage your listings</h1>
+          <p>
+            Log in with a business account to publish surplus food and manage
+            your listings.
           </p>
+          <button
+            type="button"
+            className="business-primary"
+            onClick={() => onNavigate("login")}
+          >
+            Sign in
+          </button>
         </section>
       </main>
     );
@@ -884,21 +1077,26 @@ export default function BusinessDashboard() {
     <main className="business-dashboard">
       <header className="business-topbar">
         <div className="business-brand">
-          <span className="business-brand-badge" aria-hidden="true">
-            <i className="bi bi-basket2-fill"></i>
-          </span>
-          <span className="business-brand-name">RePlate</span>
+          <RePlateLogo className="replate-logo--header" />
           <span className="business-brand-pill">Business</span>
         </div>
 
         <div className="business-account">
-          <span className="business-account-chip">
-            <i className="bi bi-shop" aria-hidden="true"></i>
-            {businessTypeLabel}
-            {userEmail && (
-              <span className="business-account-email">{userEmail}</span>
-            )}
-          </span>
+          <button
+            type="button"
+            className="business-identity-button"
+            aria-haspopup="dialog"
+            aria-expanded={isAccountMenuOpen}
+            onClick={openAccountMenu}
+          >
+            <span className="business-identity-avatar" aria-hidden="true">
+              <i className="bi bi-person-circle"></i>
+            </span>
+            <span className="business-identity-text">
+              <strong>{businessName || "Your business"}</strong>
+              {userEmail && <small>{userEmail}</small>}
+            </span>
+          </button>
         </div>
       </header>
 
@@ -948,7 +1146,7 @@ export default function BusinessDashboard() {
           </span>
           <p className="business-stat-value">{activeListings}</p>
           <h2 className="business-stat-label">Active listings</h2>
-          <p className="business-stat-hint">Marked available</p>
+          <p className="business-stat-hint">Pickup window not ended</p>
         </article>
 
         <article className="business-stat">
@@ -957,7 +1155,7 @@ export default function BusinessDashboard() {
           </span>
           <p className="business-stat-value">{servingsAvailable}</p>
           <h2 className="business-stat-label">Servings available</h2>
-          <p className="business-stat-hint">Across all listings</p>
+          <p className="business-stat-hint">Across active listings</p>
         </article>
 
         <article className="business-stat">
@@ -992,7 +1190,7 @@ export default function BusinessDashboard() {
         >
           <div className="business-section-head">
             <h2 id="business-listings-title">Your food listings</h2>
-            <span className="business-count-pill">{listings.length}</span>
+            <span className="business-count-pill">{visibleEntries.length}</span>
             <button
               type="button"
               className="business-primary business-section-action"
@@ -1002,132 +1200,221 @@ export default function BusinessDashboard() {
             </button>
           </div>
 
-          {listingsLoading && (
-            <p className="business-loading" role="status">
-              Loading your listings...
-            </p>
-          )}
+          <div
+            className="business-tabs"
+            role="tablist"
+            aria-label="Food listings by status"
+            onKeyDown={handleListingTabKeyDown}
+          >
+            {LISTING_TABS.map((tab) => {
+              const count =
+                tab.id === "expired"
+                  ? expiredTabEntries.length
+                  : activeTabEntries.length;
+              const isSelected = listingTab === tab.id;
 
-          {!listingsLoading && listings.length === 0 && (
-            <div className="business-empty">
-              <span className="business-empty-icon" aria-hidden="true">
-                <i className="bi bi-basket"></i>
-              </span>
-              <h3>No food listings yet</h3>
-              <p>
-                Publish surplus food so recipients can request it and
-                volunteers can deliver it.
-              </p>
-              <button
-                type="button"
-                className="business-primary"
-                onClick={openAddForm}
-              >
-                + Add your first listing
-              </button>
-            </div>
-          )}
-
-          {listings.length > 0 && (
-            <div className="business-listing-grid">
-              {listings.map((listing) => (
-                <article
-                  className="business-listing-card"
-                  key={listing.id}
-                  aria-labelledby={`listing-title-${listing.id}`}
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  id={`${TAB_ID_PREFIX}${tab.id}`}
+                  ref={(node) => {
+                    listingTabRefs.current[tab.id] = node;
+                  }}
+                  className="business-tab"
+                  aria-selected={isSelected}
+                  aria-controls={TAB_PANEL_ID}
+                  tabIndex={isSelected ? 0 : -1}
+                  onClick={() => setListingTab(tab.id)}
                 >
-                  <div className="business-listing-media">
-                    {listing.image ? (
-                      <img
-                        className="business-listing-image"
-                        src={listing.image}
-                        alt={listing.foodName}
-                        loading="lazy"
-                        decoding="async"
-                      />
-                    ) : (
-                      <div className="business-listing-placeholder">
-                        <i className="bi bi-image" aria-hidden="true"></i>
-                        <span>No photo</span>
-                      </div>
-                    )}
-                  </div>
+                  {tab.label}
+                  <span className="business-tab-count">{count}</span>
+                </button>
+              );
+            })}
+          </div>
 
-                  <div className="business-listing-body">
-                    <h3
-                      className="business-listing-title"
-                      id={`listing-title-${listing.id}`}
-                    >
-                      {listing.foodName}
-                    </h3>
+          <div
+            id={TAB_PANEL_ID}
+            className="business-tabpanel"
+            role="tabpanel"
+            aria-labelledby={`${TAB_ID_PREFIX}${listingTab}`}
+          >
+            {listingsLoading && (
+              <p className="business-loading" role="status">
+                Loading your listings...
+              </p>
+            )}
 
-                    <p
-                      className="business-listing-description"
-                      title={listing.description || undefined}
-                    >
-                      {listing.description}
-                    </p>
-
-                    <p className="business-listing-safety">
-                      <i className="bi bi-shield-check" aria-hidden="true"></i>
-                      {describeAllergens(listing)}
-                    </p>
-
-                    {(listing.preparedDate || listing.handlingNotes) && (
-                      <div className="business-chip-row">
-                        {listing.preparedDate && (
-                          <span className="business-chip">
-                            Prepared {listing.preparedDate}
-                          </span>
-                        )}
-                        {listing.handlingNotes && (
-                          <span className="business-chip">
-                            {listing.handlingNotes}
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="business-listing-side">
-                    <span className="business-listing-status">
-                      {listingStatusLabel(listing.status)}
+            {!listingsLoading && visibleEntries.length === 0 && (
+              <div
+                className={
+                  listingTab === "expired"
+                    ? "business-empty business-empty--expired"
+                    : "business-empty"
+                }
+              >
+                {listingTab === "expired" ? (
+                  <>
+                    <span className="business-empty-icon" aria-hidden="true">
+                      <i className="bi bi-clock-history"></i>
                     </span>
-
-                    <p className="business-listing-meta">
-                      <span>
-                        <i className="bi bi-box-seam" aria-hidden="true"></i>
-                        <strong>{listing.quantity}</strong>
-                        {listing.quantity != null ? " servings" : null}
-                      </span>
-                      <span>
-                        <i className="bi bi-clock" aria-hidden="true"></i>
-                        {formatPickupWindow(listing)}
-                      </span>
+                    <h3>No expired listings</h3>
+                    <p>
+                      Food listings appear here once their pickup window has
+                      ended.
                     </p>
+                  </>
+                ) : (
+                  <>
+                    <span className="business-empty-icon" aria-hidden="true">
+                      <i className="bi bi-basket"></i>
+                    </span>
+                    <h3>No food listings yet</h3>
+                    <p>
+                      Publish surplus food so recipients can request it and
+                      volunteers can deliver it.
+                    </p>
+                    <button
+                      type="button"
+                      className="business-primary"
+                      onClick={openAddForm}
+                    >
+                      + Add your first listing
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
 
-                    <footer className="business-listing-actions">
-                      <button
-                        type="button"
-                        className="business-button business-button--ghost"
-                        onClick={() => handleEdit(listing)}
+            {!listingsLoading && visibleEntries.length > 0 && (
+              <div className="business-listing-grid">
+                {visibleEntries.map(({ listing, phase }) => (
+                  <article
+                    className={
+                      phase === PHASES.EXPIRED
+                        ? "business-listing-card business-listing-card--expired"
+                        : "business-listing-card"
+                    }
+                    key={listing.id}
+                    aria-labelledby={`listing-title-${listing.id}`}
+                  >
+                    <div className="business-listing-media">
+                      {listing.image ? (
+                        <img
+                          className="business-listing-image"
+                          src={listing.image}
+                          alt={listing.foodName}
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      ) : (
+                        <div className="business-listing-placeholder">
+                          <i className="bi bi-image" aria-hidden="true"></i>
+                          <span>No photo</span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="business-listing-body">
+                      <h3
+                        className="business-listing-title"
+                        id={`listing-title-${listing.id}`}
                       >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        className="business-button business-button--danger"
-                        onClick={() => handleRemove(listing)}
-                        disabled={deletingId === listing.id}
+                        {listing.foodName}
+                      </h3>
+
+                      <p
+                        className="business-listing-description"
+                        title={listing.description || undefined}
                       >
-                        {deletingId === listing.id ? "Deleting..." : "Delete"}
-                      </button>
-                    </footer>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
+                        {listing.description}
+                      </p>
+
+                      <p className="business-listing-safety">
+                        <i className="bi bi-shield-check" aria-hidden="true"></i>
+                        {describeAllergens(listing)}
+                      </p>
+
+                      {(listing.preparedDate || listing.handlingNotes) && (
+                        <div className="business-chip-row">
+                          {listing.preparedDate && (
+                            <span className="business-chip">
+                              Prepared {listing.preparedDate}
+                            </span>
+                          )}
+                          {listing.handlingNotes && (
+                            <span className="business-chip">
+                              {listing.handlingNotes}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="business-listing-side">
+                      <span
+                        className={
+                          phase === PHASES.EXPIRED
+                            ? "business-listing-status business-listing-status--expired"
+                            : "business-listing-status"
+                        }
+                      >
+                        {phase === PHASES.EXPIRED
+                          ? "Expired"
+                          : listingStatusLabel(listing.status)}
+                      </span>
+
+                      <p className="business-listing-meta">
+                        <span>
+                          <i className="bi bi-box-seam" aria-hidden="true"></i>
+                          <strong>{listing.quantity}</strong>
+                          {listing.quantity != null ? " servings" : null}
+                        </span>
+                        <span>
+                          <i className="bi bi-clock" aria-hidden="true"></i>
+                          {formatPickupWindow(listing)}
+                        </span>
+                        <CountdownBadge listing={listing} now={now} compact />
+                      </p>
+
+                      <footer className="business-listing-actions">
+                        {phase === PHASES.EXPIRED && (
+                          <button
+                            type="button"
+                            className="business-button business-button--relist"
+                            onClick={() => openRelistForm(listing)}
+                          >
+                            <i
+                              className="bi bi-arrow-clockwise"
+                              aria-hidden="true"
+                            ></i>
+                            Relist
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="business-button business-button--ghost"
+                          onClick={() => handleEdit(listing)}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="business-button business-button--danger"
+                          onClick={() => handleRemove(listing)}
+                          disabled={deletingId === listing.id}
+                        >
+                          {deletingId === listing.id ? "Deleting..." : "Delete"}
+                        </button>
+                      </footer>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
         </section>
 
         <aside className="business-sidebar">
@@ -1553,7 +1840,11 @@ export default function BusinessDashboard() {
           >
             <header className="business-modal-header">
               <h2 id="listing-dialog-title">
-                {editingId === null ? "Add food listing" : "Edit food listing"}
+                {relistId
+                  ? "Relist listing"
+                  : editingId === null
+                    ? "Add food listing"
+                    : "Edit food listing"}
               </h2>
               <button
                 type="button"
@@ -1564,6 +1855,12 @@ export default function BusinessDashboard() {
                 <i className="bi bi-x-lg" aria-hidden="true"></i>
               </button>
             </header>
+
+            {relistId && (
+              <p className="business-modal-note">
+                Choose a new pickup window; the previous one has ended.
+              </p>
+            )}
 
             <form className="business-modal-form" onSubmit={handleSubmit} noValidate>
               <div className="business-form-grid">
@@ -1616,6 +1913,7 @@ export default function BusinessDashboard() {
                     name="pickupStartTime"
                     type="datetime-local"
                     value={form.pickupStartTime}
+                    required
                     onChange={handleChange}
                     aria-invalid={Boolean(errors.pickupStartTime)}
                     aria-describedby="pickupStartTime-error"
@@ -1630,6 +1928,7 @@ export default function BusinessDashboard() {
                     name="pickupEndTime"
                     type="datetime-local"
                     value={form.pickupEndTime}
+                    required
                     onChange={handleChange}
                     aria-invalid={Boolean(errors.pickupEndTime)}
                     aria-describedby="pickupEndTime-error"
@@ -1778,14 +2077,26 @@ export default function BusinessDashboard() {
                 >
                   {isSaving
                     ? "Saving..."
-                    : editingId === null
-                      ? "Add listing"
-                      : "Save changes"}
+                    : relistId
+                      ? "Relist listing"
+                      : editingId === null
+                        ? "Add listing"
+                        : "Save changes"}
                 </button>
               </footer>
             </form>
           </div>
         </div>
+      )}
+
+      {isAccountMenuOpen && (
+        <AccountMenu
+          user={user}
+          profile={profile}
+          role="business"
+          onClose={closeAccountMenu}
+          onNavigate={onNavigate}
+        />
       )}
     </main>
   );

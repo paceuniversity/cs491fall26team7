@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   acceptDeliveryRequest,
@@ -11,6 +11,12 @@ import {
   updateDeliveryStatus,
 } from "../services/deliveryService";
 import VolunteerDeliveries from "./VolunteerDeliveries";
+import { signOut } from "firebase/auth";
+
+vi.mock("firebase/auth", () => ({
+  getAuth: vi.fn(() => ({ currentUser: { uid: "volunteer-1", email: "maya@example.test" } })),
+  signOut: vi.fn().mockResolvedValue(undefined),
+}));
 
 vi.mock("../services/deliveryService", () => ({
   acceptDeliveryRequest: vi.fn(),
@@ -251,5 +257,58 @@ describe("VolunteerDeliveries", () => {
     expect(screen.getByText("Drop-off")).toBeInTheDocument();
     expect(screen.getByText("88 Oak Ave")).toBeInTheDocument();
     expect(document.querySelector(".leaflet-container")).toBeNull();
+  });
+});
+
+describe("VolunteerDeliveries account menu", () => {
+  const NAMED_VOLUNTEER = { ...APPROVED_VOLUNTEER, name: "Maya Chen" };
+
+  beforeEach(() => {
+    cleanup();
+  });
+
+  it("opens the shared account menu from the hero", async () => {
+    const user = userEvent.setup();
+    render(<VolunteerDeliveries profile={NAMED_VOLUNTEER} />);
+
+    await user.click(screen.getByRole("button", { name: "Account menu" }));
+
+    const dialog = screen.getByRole("dialog", { name: "Maya Chen" });
+    expect(
+      within(dialog).getByRole("button", { name: /^settings/i }),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole("button", { name: /change password/i }),
+    ).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: /^settings/i }));
+
+    const settings = screen.getByRole("dialog", { name: "Account Settings" });
+    expect(
+      within(settings).getByRole("button", { name: /change password/i }),
+    ).toBeInTheDocument();
+  });
+
+  it("logs out only after the confirmation and navigates home", async () => {
+    const user = userEvent.setup();
+    const onNavigate = vi.fn();
+    render(
+      <VolunteerDeliveries profile={NAMED_VOLUNTEER} onNavigate={onNavigate} />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Account menu" }));
+    await user.click(screen.getByRole("button", { name: "Log Out" }));
+
+    const confirm = screen.getByRole("dialog", {
+      name: "Log out of RePlate?",
+    });
+    expect(signOut).not.toHaveBeenCalled();
+
+    await user.click(
+      within(confirm).getByRole("button", { name: "Confirm Log Out" }),
+    );
+
+    await waitFor(() => expect(onNavigate).toHaveBeenCalledWith("home"));
+    expect(signOut).toHaveBeenCalledTimes(1);
   });
 });

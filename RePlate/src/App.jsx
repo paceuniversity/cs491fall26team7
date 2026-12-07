@@ -55,8 +55,12 @@ function App() {
       {page === "home" && <HomePage setPage={setPage} profile={profile} />}
       {page === "login" && <Login setPage={setPage} />}
       {page === "register" && <Register setPage={setPage} />}
-      {page === "business-dashboard" && <BusinessDashboard />}
-      {page === "browse" && <RecipientBrowsePage profile={profile} />}
+      {page === "business-dashboard" && (
+        <BusinessDashboard onNavigate={setPage} />
+      )}
+      {page === "browse" && (
+        <RecipientBrowsePage profile={profile} onNavigate={setPage} />
+      )}
       {page === "business" && <BusinessRegister setPage={setPage} />}
       {page === "volunteer" && <VolunteerRegister setPage={setPage} />}
       {page === "forgot-password" && <ForgotPassword setPage={setPage} />}
@@ -86,7 +90,7 @@ function App() {
       )}
 
       {page === "volunteer-deliveries" && (
-        <VolunteerDeliveries profile={profile} />
+        <VolunteerDeliveries profile={profile} onNavigate={setPage} />
       )}
 
       {page === "admin" && (
