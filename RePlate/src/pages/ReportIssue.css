@@ -1,0 +1,140 @@
+.report-container {
+  width: calc(100% - 32px);
+  max-width: 650px;
+  margin: 40px auto 120px;
+  padding: 32px;
+  background-color: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  box-sizing: border-box;
+}
+
+.report-header {
+  text-align: center;
+  margin-bottom: 28px;
+}
+
+.report-header > i {
+  font-size: 36px;
+  color: #17c59c;
+}
+
+.report-header h1 {
+  font-size: 28px;
+  color: #222;
+  margin: 12px 0;
+}
+
+.report-header p {
+  color: #666;
+  line-height: 1.6;
+}
+
+.report-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.report-form label {
+  font-weight: 600;
+  color: #333;
+  margin-top: 8px;
+}
+
+.report-form input,
+.report-form select,
+.report-form textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #d9d9d9;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 1rem;
+  background-color: #fff;
+  box-sizing: border-box;
+}
+
+.report-form input:focus,
+.report-form select:focus,
+.report-form textarea:focus {
+  outline: 2px solid #17c59c;
+  border-color: #17c59c;
+}
+
+.report-form textarea {
+  resize: vertical;
+  min-height: 130px;
+}
+
+.report-character-count {
+  text-align: right;
+  color: #777;
+}
+
+.report-privacy {
+  font-size: 0.875rem;
+  color: #666;
+  background-color: #f4f8f7;
+  padding: 12px;
+  border-radius: 8px;
+}
+
+.report-submit,
+.report-cancel {
+  width: 100%;
+  padding: 13px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.report-submit {
+  background-color: #17c59c;
+  color: #14332b;
+  border: none;
+}
+
+.report-submit:hover {
+  background-color: #13b18b;
+}
+
+.report-submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.report-cancel {
+  background-color: transparent;
+  color: #555;
+  border: 1px solid #ddd;
+}
+
+.report-error,
+.report-success {
+  padding: 14px;
+  margin-bottom: 20px;
+  border-radius: 8px;
+}
+
+.report-error {
+  color: #b42318;
+  background-color: #fee4e2;
+}
+
+.report-success {
+  color: #087443;
+  background-color: #dcfce7;
+}
+
+@media (max-width: 600px) {
+  .report-container {
+    margin-top: 20px;
+    padding: 20px;
+  }
+
+  .report-header h1 {
+    font-size: 24px;
+  }
+}

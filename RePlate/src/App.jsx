@@ -20,6 +20,7 @@ import AccountSettings from "./pages/AccountSettings";
 import ForgotPassword from "./pages/ForgotPassword";
 import VolunteerTraining from "./pages/VolunteerTraining";
 import { applyTextSize, loadSavedSize } from "./components/textSize";
+import ReportIssue from "./pages/ReportIssue";
 
 // US12: apply the user's saved text size as soon as the app starts
 applyTextSize(loadSavedSize());
@@ -98,7 +99,10 @@ function App() {
           <AdminDashboard setPage={setPage} />
         </AdminRoute>
       )}
-
+      {/* US29: Report Delivery or Food Issues */}
+      {page === "report-issue" && (
+        <ReportIssue profile={profile} setPage={setPage} />
+      )}
       {/* Navigation Bar */}
       <Navbar page={page} setPage={setPage} profile={profile} />
     </div>
