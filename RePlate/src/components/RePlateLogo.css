@@ -1,0 +1,21 @@
+/* The one RePlate wordmark. HomePage, the recipient browse page and the
+   business dashboard all render this markup, so these base rules stay global. */
+
+.replate-logo {
+    font-family: "Arial Rounded MT Bold", sans-serif;
+    font-size: 30px;
+    font-weight: bold;
+    color: black;
+    letter-spacing: -1.2px;
+}
+
+.replate-logo span:last-child {
+    color: #0f766e;
+}
+
+/* In-page headers use the smaller cut; page-level rules can still override it. */
+
+.replate-logo--header {
+    font-size: 26px;
+    flex-shrink: 0;
+}

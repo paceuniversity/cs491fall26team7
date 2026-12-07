@@ -1,0 +1,121 @@
+/* Centered account card. Card tokens mirror AccountSettings.css exactly, but
+   this file is self-contained so the card renders the same anywhere. */
+
+.account-menu-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgb(10 40 33 / 55%);
+  backdrop-filter: blur(2px);
+  overflow-y: auto;
+}
+
+.account-menu-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  cursor: default;
+}
+
+.account-menu-card {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 480px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 42px;
+  text-align: center;
+  background: #ffffff;
+  border-radius: 24px;
+  box-shadow: 0 16px 50px rgb(49 83 55 / 9%);
+}
+
+.account-menu-card:focus {
+  outline: none;
+}
+
+.account-menu-close {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  color: #829084;
+  font-size: 15px;
+  background: #f3f8f6;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.account-menu-close:hover {
+  color: #2d4b37;
+  background: #e6f1ed;
+}
+
+.account-menu-avatar {
+  margin-bottom: 15px;
+  color: #17c59c;
+  font-size: 55px;
+  line-height: 1;
+}
+
+.account-menu-title {
+  margin: 0 0 10px;
+  color: #2d4b37;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.account-menu-subtitle {
+  margin: 0;
+  overflow: hidden;
+  color: #829084;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-menu-body {
+  margin-top: 26px;
+  text-align: left;
+}
+
+.account-menu-footer {
+  margin-top: 24px;
+}
+
+.account-menu-close:focus-visible {
+  outline: 3px solid #8eae92;
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .account-menu-overlay {
+    padding: 10px;
+  }
+
+  .account-menu-card {
+    max-height: calc(100vh - 20px);
+    padding: 28px 22px;
+    border-radius: 20px;
+  }
+
+  .account-menu-title {
+    font-size: 24px;
+  }
+}

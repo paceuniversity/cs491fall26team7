@@ -15,6 +15,8 @@ import {
   updateDeliveryStatus,
 } from "../services/deliveryService";
 import "./VolunteerDeliveries.css";
+import AccountMenu from "../components/AccountMenu";
+import { auth } from "../firebase";
 
 // Leaflet only loads when a card actually has coordinates, so the map bundle
 // never reaches jsdom or users whose deliveries have no pin data.
@@ -169,7 +171,7 @@ function DeliveryMap({ delivery }) {
   );
 }
 
-export default function VolunteerDeliveries({ profile }) {
+export default function VolunteerDeliveries({ profile, onNavigate = () => {} }) {
   const [opportunities, setOpportunities] = useState([]);
   const [assignedDeliveries, setAssignedDeliveries] = useState([]);
   const [completedDeliveries, setCompletedDeliveries] = useState([]);
@@ -179,6 +181,7 @@ export default function VolunteerDeliveries({ profile }) {
   const [acceptingId, setAcceptingId] = useState("");
   const [updatingId, setUpdatingId] = useState("");
   const [refreshCount, setRefreshCount] = useState(0);
+  const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
 
   const userId = profile?.uid;
   const role = profile?.role;
@@ -367,8 +370,28 @@ export default function VolunteerDeliveries({ profile }) {
             <i className="bi bi-arrow-clockwise" aria-hidden="true"></i>
             {loading ? "Refreshing..." : "Refresh"}
           </button>
+          <button
+            type="button"
+            className="delivery-account-button"
+            aria-label="Account menu"
+            aria-haspopup="dialog"
+            aria-expanded={isAccountMenuOpen}
+            onClick={() => setIsAccountMenuOpen(true)}
+          >
+            <i className="bi bi-person-circle" aria-hidden="true"></i>
+          </button>
         </div>
       </header>
+
+      {isAccountMenuOpen && (
+        <AccountMenu
+          user={auth.currentUser}
+          profile={profile}
+          role="volunteer"
+          onClose={() => setIsAccountMenuOpen(false)}
+          onNavigate={onNavigate}
+        />
+      )}
 
       {loading && <p role="status">Loading available deliveries...</p>}
       {error && (
