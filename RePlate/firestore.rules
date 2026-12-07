@@ -1,0 +1,694 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function userDoc(uid) {
+      return get(/databases/$(database)/documents/users/$(uid)).data;
+    }
+
+    function hasRole(role) {
+      return isSignedIn() && userDoc(request.auth.uid).role == role;
+    }
+
+    function isApprovedVolunteer() {
+      return hasRole("volunteer")
+        && userDoc(request.auth.uid).status == "approved";
+    }
+
+    function isVerifiedRecipient() {
+      return hasRole("recipient")
+        && userDoc(request.auth.uid).get("eligibility", {}).get("status", "") == "verified";
+    }
+
+    function requestDoc(id) {
+      return get(/databases/$(database)/documents/foodRequests/$(id)).data;
+    }
+
+    function requestDocAfter(id) {
+      return getAfter(/databases/$(database)/documents/foodRequests/$(id)).data;
+    }
+
+    function listingDoc(id) {
+      return get(/databases/$(database)/documents/foodListings/$(id)).data;
+    }
+
+    function listingDocAfter(id) {
+      return getAfter(/databases/$(database)/documents/foodListings/$(id)).data;
+    }
+
+    function deliveryDocAfter(id) {
+      return getAfter(/databases/$(database)/documents/deliveryRequests/$(id)).data;
+    }
+match /users/{userId} {
+
+  // Users can create their own account with an approved role.
+  // Recipients cannot create an account that is already verified.
+  allow create: if isOwner(userId)
+    && request.resource.data.role in [
+      "recipient",
+      "business",
+      "volunteer"
+    ]
+    && (request.resource.data.role != "volunteer"
+        || request.resource.data.status == "pending")
+    && (request.resource.data.role != "recipient"
+        || request.resource.data.get("eligibility", {}).get("status", "") != "verified")
+    && (request.resource.data.role != "recipient"
+        || request.resource.data.get("eligibilityStatus", "pending") != "verified")
+    && request.resource.data.get("uid", userId) == userId;
+
+  // Users can view their own profile.
+  // Administrators can view all user profiles.
+  allow read: if isOwner(userId) || hasRole("admin");
+
+  // US46: Users can update normal profile information.
+  // Identity and verification fields are protected.
+  allow update: if isOwner(userId)
+    && !request.resource.data.diff(resource.data).affectedKeys()
+      .hasAny([
+        "uid",
+        "role",
+        "status",
+        "reviewedAt",
+        "reviewedBy",
+        "eligibility",
+        "eligibilityStatus",
+        "verificationCode",
+        "dateOfBirth",
+        "trainingCompleted",
+        "trainingScore",
+        "trainingCompletedAt",
+        "createdAt"
+      ]);
+
+  // US46: Only recipients can submit eligibility information.
+  // They cannot mark themselves as verified.
+  allow update: if isOwner(userId)
+    && hasRole("recipient")
+    && request.resource.data.diff(resource.data).affectedKeys()
+      .hasOnly(["eligibility"])
+    && request.resource.data.eligibility is map
+    && request.resource.data.eligibility.keys().hasAll([
+      "status",
+      "eligibilityTypes"
+    ])
+    && request.resource.data.eligibility.keys().hasOnly([
+      "status",
+      "eligibilityTypes",
+      "checkedAt"
+    ])
+    && request.resource.data.eligibility.status in [
+      "pending-review",
+      "not-eligible"
+    ]
+    && request.resource.data.eligibility.eligibilityTypes is list
+    && request.resource.data.eligibility.eligibilityTypes.size() <= 2
+    && request.resource.data.eligibility.get("checkedAt", request.time) == request.time;
+
+  // Administrators can approve volunteers and review recipient eligibility.
+  allow update: if hasRole("admin")
+    && request.resource.data.diff(resource.data).affectedKeys()
+      .hasOnly([
+        "status",
+        "reviewedAt",
+        "reviewedBy",
+        "eligibility"
+      ]);
+}
+
+
+    // US29: Report Delivery or Food Issues
+    match /reports/{reportId} {
+
+      // Recipients, businesses, and volunteers can submit reports.
+      allow create: if isSignedIn()
+        && (
+          hasRole("recipient")
+          || hasRole("business")
+          || hasRole("volunteer")
+        )
+
+        // Prevent unauthorized or missing fields.
+        && request.resource.data.keys().hasAll([
+          "reporterId",
+          "reporterRole",
+          "category",
+          "description",
+          "referenceId",
+          "status",
+          "createdAt"
+        ])
+        && request.resource.data.keys().hasOnly([
+          "reporterId",
+          "reporterRole",
+          "category",
+          "description",
+          "referenceId",
+          "status",
+          "createdAt"
+        ])
+
+        // Prevent users from impersonating another reporter.
+        && request.resource.data.reporterId == request.auth.uid
+        && hasRole(request.resource.data.reporterRole)
+
+        // Validate report category.
+        && request.resource.data.category in [
+          "theft",
+          "misuse",
+          "food_safety",
+          "delivery",
+          "inaccurate_listing",
+          "other"
+        ]
+
+        // Validate report description.
+        && request.resource.data.description is string
+        && request.resource.data.description.size() > 0
+        && request.resource.data.description.size() <= 2000
+
+        // Validate optional reference ID.
+        && request.resource.data.referenceId is string
+        && request.resource.data.referenceId.size() <= 200
+
+        // All newly submitted reports must be pending.
+        && request.resource.data.status == "pending"
+
+        // Require a server-generated timestamp.
+        && request.resource.data.createdAt == request.time;
+
+      // Only administrators can view submitted reports.
+      allow read: if hasRole("admin");
+
+      // Investigation updates will be implemented in US30.
+      allow update: if false;
+
+      // Prevent reports from being deleted.
+      allow delete: if false;
+    }
+
+    match /foodListings/{listingId} {
+
+      // Administrators can view all listings.
+      // Recipients can view available listings.
+      // Businesses can view their own listings.
+      allow read: if hasRole("admin")
+        || (hasRole("recipient")
+            && resource.data.status == "available")
+        || (hasRole("business")
+            && resource.data.businessId == request.auth.uid);
+
+      // Businesses can create their own listings.
+      allow create: if hasRole("admin")
+        || (hasRole("business")
+            && request.resource.data.businessId == request.auth.uid);
+
+      // Businesses can update their own listings.
+      allow update: if hasRole("admin")
+        || (hasRole("business")
+            && resource.data.businessId == request.auth.uid
+            && request.resource.data.businessId == request.auth.uid);
+
+      // Recipients can reserve available food.
+
+      allow update: if hasRole("recipient")
+        && resource.data.status == "available"
+        && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly([
+                "quantity",
+                "updatedAt",
+                "lastReservationId"
+              ])
+        && resource.data.quantity is int
+        && request.resource.data.quantity is int
+        && request.resource.data.quantity >= 0
+        && request.resource.data.quantity < resource.data.quantity
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.lastReservationId is string
+        && requestDocAfter(request.resource.data.lastReservationId).recipientId == request.auth.uid
+        && requestDocAfter(request.resource.data.lastReservationId).listingId == listingId
+        && requestDocAfter(request.resource.data.lastReservationId).businessId == resource.data.businessId
+        && requestDocAfter(request.resource.data.lastReservationId).method in [
+          "pickup",
+          "delivery"
+        ]
+        && requestDocAfter(request.resource.data.lastReservationId).status == "pending"
+        && requestDocAfter(request.resource.data.lastReservationId).createdAt == request.time
+        && resource.data.quantity - request.resource.data.quantity
+              == requestDocAfter(request.resource.data.lastReservationId).quantity;
+
+      // Recipients can restore inventory when cancelling their own request.
+
+      allow update: if hasRole("recipient")
+        && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly([
+                "quantity",
+                "updatedAt",
+                "lastRestorationId"
+              ])
+        && resource.data.quantity is int
+        && request.resource.data.quantity is int
+        && request.resource.data.quantity > resource.data.quantity
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.lastRestorationId is string
+        && requestDocAfter(request.resource.data.lastRestorationId).recipientId == request.auth.uid
+        && requestDocAfter(request.resource.data.lastRestorationId).listingId == listingId
+        && requestDocAfter(request.resource.data.lastRestorationId).status == "cancelled"
+        && requestDocAfter(request.resource.data.lastRestorationId).cancelledAt == request.time
+        && request.resource.data.quantity - resource.data.quantity
+              == requestDocAfter(request.resource.data.lastRestorationId).quantity;
+
+      // Businesses and administrators can delete listings.
+      allow delete: if hasRole("admin")
+        || (hasRole("business")
+            && resource.data.businessId == request.auth.uid);
+    }
+
+    // US: Recipient Food Requests
+    match /foodRequests/{requestId} {
+
+      // Recipients can view their own requests.
+      // Businesses can view requests for their listings.
+      // Assigned volunteers and administrators can also view requests.
+      // US46: Enforce role and ownership when reading food requests.
+
+allow read: if hasRole("admin")
+
+  || (hasRole("recipient")
+      && resource.data.recipientId == request.auth.uid)
+
+  || (hasRole("business")
+      && resource.data.businessId == request.auth.uid)
+
+  || (isApprovedVolunteer()
+      && resource.data.get("volunteerId", "") == request.auth.uid);
+
+ // Approved volunteers need to read the parent request
+ // before accepting an available delivery.
+
+allow get: if isApprovedVolunteer()
+  && resource.data.method == "delivery"
+  && resource.data.status == "awaiting_volunteer";
+
+      // Verified recipients can request available food.
+      // The food request and inventory reservation must happen together.
+      allow create: if hasRole("recipient")
+        && request.resource.data.keys().hasAll([
+          "recipientId",
+          "businessId",
+          "listingId",
+          "foodName",
+          "quantity",
+          "method",
+          "status",
+          "pickupStartTime",
+          "pickupEndTime",
+          "total",
+          "source",
+          "createdAt",
+          "updatedAt"
+        ])
+        && request.resource.data.keys().hasOnly([
+          "recipientId",
+          "recipientName",
+          "recipientEmail",
+          "businessId",
+          "businessName",
+          "listingId",
+          "foodName",
+          "description",
+          "quantity",
+          "method",
+          "status",
+          "pickupStartTime",
+          "pickupEndTime",
+          "pickupAddress",
+          "pickupArea",
+          "pickupLocation",
+          "deliveryAddress",
+          "deliveryArea",
+          "deliveryLocation",
+          "allergens",
+          "noAllergens",
+          "preparedDate",
+          "handlingNotes",
+          "total",
+          "source",
+          "createdAt",
+          "updatedAt"
+        ])
+        && request.resource.data.recipientId == request.auth.uid
+        && request.resource.data.status == "pending"
+        && request.resource.data.method in [
+          "pickup",
+          "delivery"
+        ]
+        && request.resource.data.quantity is int
+        && request.resource.data.quantity >= 1
+        && request.resource.data.total == "FREE"
+        && request.resource.data.source == "replate"
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && isVerifiedRecipient()
+        
+
+        // Verify that the listing existed and was available before the request.
+        && listingDoc(request.resource.data.listingId).status == "available"
+        && listingDoc(request.resource.data.listingId).quantity is int
+
+        // Verify that the listing remains available after the reservation.
+        && listingDocAfter(request.resource.data.listingId).businessId == request.resource.data.businessId
+        && listingDocAfter(request.resource.data.listingId).status == "available"
+        && listingDocAfter(request.resource.data.listingId).quantity >= 0
+
+        // Verify the exact inventory decrease and matching reservation ID.
+        && listingDocAfter(request.resource.data.listingId).lastReservationId == requestId
+        && listingDoc(request.resource.data.listingId).quantity
+              - listingDocAfter(request.resource.data.listingId).quantity
+              == request.resource.data.quantity;
+
+      // Businesses can update request statuses for their own listings.
+      // Each status transition requires the appropriate timestamp.
+      allow update: if hasRole("business")
+        && resource.data.businessId == request.auth.uid
+        && request.resource.data.businessId == resource.data.businessId
+        && request.resource.data.recipientId == resource.data.recipientId
+        && request.resource.data.listingId == resource.data.listingId
+        && request.resource.data.quantity == resource.data.quantity
+        && request.resource.data.method == resource.data.method
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly([
+                "status",
+                "respondedAt",
+                "preparingAt",
+                "readyAt",
+                "completedAt",
+                "updatedAt"
+              ])
+        && (
+          (resource.data.status == "pending"
+            && request.resource.data.status in [
+              "accepted",
+              "declined"
+            ]
+            && request.resource.data.respondedAt == request.time)
+
+          || (resource.data.status == "accepted"
+            && request.resource.data.status == "declined"
+            && request.resource.data.respondedAt == request.time)
+
+          || (resource.data.status == "accepted"
+            && request.resource.data.status == "preparing"
+            && request.resource.data.preparingAt == request.time)
+
+          || (resource.data.status == "preparing"
+            && resource.data.method == "pickup"
+            && request.resource.data.status == "ready"
+            && request.resource.data.readyAt == request.time)
+
+          || (resource.data.status == "preparing"
+            && resource.data.method == "delivery"
+            && request.resource.data.status == "awaiting_volunteer"
+            && request.resource.data.readyAt == request.time)
+
+          || (resource.data.status == "ready"
+            && resource.data.method == "pickup"
+            && request.resource.data.status == "completed"
+            && request.resource.data.completedAt == request.time)
+        );
+
+      // Recipients can cancel their own pending, accepted, or preparing requests.
+
+      allow update: if hasRole("recipient")
+        && resource.data.recipientId == request.auth.uid
+        && resource.data.status in [
+          "pending",
+          "accepted",
+          "preparing"
+        ]
+        && request.resource.data.status == "cancelled"
+        && request.resource.data.cancelledAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly([
+                "status",
+                "cancelledAt",
+                "updatedAt"
+              ])
+        && request.resource.data.businessId == resource.data.businessId
+        && request.resource.data.quantity == resource.data.quantity
+        && request.resource.data.listingId == resource.data.listingId
+        && request.resource.data.method == resource.data.method
+        && listingDocAfter(resource.data.listingId).lastRestorationId == requestId
+        && listingDocAfter(resource.data.listingId).quantity
+              - listingDoc(resource.data.listingId).quantity
+              == resource.data.quantity;
+
+      // Assigned volunteers can update the delivery status of their requests.
+      // The linked delivery request must have the matching status.
+      allow update: if isApprovedVolunteer()
+        && resource.data.method == "delivery"
+        && request.resource.data.volunteerId == request.auth.uid
+        && request.resource.data.deliveryRequestId is string
+        && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly([
+                "status",
+                "volunteerId",
+                "volunteerName",
+                "deliveryRequestId",
+                "updatedAt"
+              ])
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.businessId == resource.data.businessId
+        && request.resource.data.recipientId == resource.data.recipientId
+        && request.resource.data.quantity == resource.data.quantity
+        && deliveryDocAfter(request.resource.data.deliveryRequestId).requestId == requestId
+        && deliveryDocAfter(request.resource.data.deliveryRequestId).volunteerId == request.auth.uid
+        && (
+          (resource.data.status == "awaiting_volunteer"
+            && request.resource.data.status == "volunteer_assigned"
+            && deliveryDocAfter(request.resource.data.deliveryRequestId).status == "accepted")
+
+          || (resource.data.status == "volunteer_assigned"
+            && resource.data.get("deliveryRequestId", "") == request.resource.data.deliveryRequestId
+            && request.resource.data.status == "picked_up"
+            && deliveryDocAfter(request.resource.data.deliveryRequestId).status == "picked-up")
+
+          || (resource.data.status == "picked_up"
+            && resource.data.get("deliveryRequestId", "") == request.resource.data.deliveryRequestId
+            && request.resource.data.status == "delivered"
+            && deliveryDocAfter(request.resource.data.deliveryRequestId).status == "delivered")
+        );
+
+      // Only administrators can delete food requests.
+      allow delete: if hasRole("admin");
+    }
+
+    match /deliveryRequests/{deliveryId} {
+
+      // Approved volunteers and administrators can view delivery opportunities.
+      // Businesses can view delivery requests linked to their own food requests.
+      // US46: Volunteers can view available opportunities
+// and deliveries assigned to their own account.
+
+allow read: if hasRole("admin")
+
+  || (isApprovedVolunteer()
+      && (
+        resource.data.status == "available"
+        || resource.data.volunteerId == request.auth.uid
+      ))
+
+  || (hasRole("business")
+      && requestDoc(resource.data.requestId).businessId
+         == request.auth.uid);
+
+      // Businesses can create delivery opportunities for their own requests.
+      allow create: if hasRole("business")
+        && request.resource.data.keys().hasAll([
+          "requestId",
+          "recipientId",
+          "status",
+          "volunteerId",
+          "foodSummary",
+          "quantity",
+          "businessName",
+          "pickupAddress",
+          "deliveryAddress",
+          "pickupWindowStart",
+          "pickupWindowEnd",
+          "createdAt",
+          "updatedAt"
+        ])
+        && request.resource.data.keys().hasOnly([
+          "requestId",
+          "recipientId",
+          "recipientName",
+          "status",
+          "volunteerId",
+          "foodSummary",
+          "quantity",
+          "businessName",
+          "description",
+          "pickupAddress",
+          "pickupArea",
+          "pickupLocation",
+          "deliveryAddress",
+          "deliveryArea",
+          "deliveryLocation",
+          "pickupWindowStart",
+          "pickupWindowEnd",
+          "createdAt",
+          "updatedAt"
+        ])
+        && request.resource.data.status == "available"
+        && request.resource.data.volunteerId == null
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && requestDocAfter(request.resource.data.requestId).businessId == request.auth.uid
+        && requestDocAfter(request.resource.data.requestId).method == "delivery"
+        && requestDocAfter(request.resource.data.requestId).status == "awaiting_volunteer"
+        && requestDocAfter(request.resource.data.requestId).recipientId == request.resource.data.recipientId
+        && requestDocAfter(request.resource.data.requestId).quantity == request.resource.data.quantity;
+
+      // An approved volunteer can accept an available request.
+      allow update: if isApprovedVolunteer()
+        && resource.data.status == "available"
+        && request.resource.data.status == "accepted"
+        && request.resource.data.volunteerId == request.auth.uid
+        && request.resource.data.acceptedAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly([
+                "status",
+                "volunteerId",
+                "volunteerName",
+                "acceptedAt",
+                "updatedAt"
+              ])
+        && requestDocAfter(resource.data.requestId).status == "volunteer_assigned"
+        && requestDocAfter(resource.data.requestId).volunteerId == request.auth.uid
+        && requestDocAfter(resource.data.requestId).deliveryRequestId == deliveryId;
+
+      // Only the assigned volunteer can mark it as picked up.
+      // The parent food request must be updated in the same commit.
+      allow update: if isApprovedVolunteer()
+        && resource.data.volunteerId == request.auth.uid
+        && request.resource.data.volunteerId == request.auth.uid
+        && resource.data.status == "accepted"
+        && request.resource.data.status == "picked-up"
+        && request.resource.data.pickedUpAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly([
+                "status",
+                "pickedUpAt",
+                "updatedAt"
+              ])
+        && requestDocAfter(resource.data.requestId).status == "picked_up"
+        && requestDocAfter(resource.data.requestId).deliveryRequestId == deliveryId;
+
+      // Only the assigned volunteer can mark it as delivered.
+      allow update: if isApprovedVolunteer()
+        && resource.data.volunteerId == request.auth.uid
+        && request.resource.data.volunteerId == request.auth.uid
+        && resource.data.status == "picked-up"
+        && request.resource.data.status == "delivered"
+        && request.resource.data.deliveredAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly([
+                "status",
+                "deliveredAt",
+                "updatedAt"
+              ])
+        && requestDocAfter(resource.data.requestId).status == "delivered"
+        && requestDocAfter(resource.data.requestId).deliveryRequestId == deliveryId;
+
+      // Only administrators can delete delivery requests.
+      allow delete: if hasRole("admin");
+    }
+
+    match /notifications/{notificationId} {
+
+      // Recipients can view their own notifications.
+      allow read: if isSignedIn()
+        && resource.data.recipientId == request.auth.uid;
+
+      // Businesses and assigned volunteers can create notifications for the recipient associated with the food request.
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasAll([
+          "recipientId",
+          "requestId",
+          "message",
+          "type",
+          "read",
+          "createdAt"
+        ])
+        && request.resource.data.keys().hasOnly([
+          "recipientId",
+          "requestId",
+          "message",
+          "type",
+          "read",
+          "createdAt"
+        ])
+        && request.resource.data.read == false
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.recipientId == requestDocAfter(request.resource.data.requestId).recipientId
+&& (
+  (hasRole("business")
+    && requestDocAfter(request.resource.data.requestId)
+       .businessId == request.auth.uid)
+
+  || (isApprovedVolunteer()
+    && requestDocAfter(request.resource.data.requestId)
+       .get("volunteerId", "") == request.auth.uid)
+
+  || (hasRole("recipient")
+    && request.resource.data.recipientId == request.auth.uid
+    && request.resource.data.type == "cancelled"
+    && request.resource.data.message
+       == "Your food request was cancelled."
+    && requestDocAfter(request.resource.data.requestId)
+       .status == "cancelled")
+);
+
+      // Recipients can mark their own notifications as read.
+      allow update: if isSignedIn()
+        && resource.data.recipientId == request.auth.uid
+        && request.resource.data.read == true
+        && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(["read"]);
+
+      // Businesses can update notification details for their own requests.
+      allow update: if hasRole("business")
+        && request.resource.data.recipientId == resource.data.recipientId
+        && request.resource.data.requestId == resource.data.requestId
+        && requestDoc(resource.data.requestId).businessId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly([
+                "message",
+                "type",
+                "read",
+                "createdAt"
+              ]);
+
+      // Only administrators can delete notifications.
+      allow delete: if hasRole("admin");
+    }
+  }
+}
+
+

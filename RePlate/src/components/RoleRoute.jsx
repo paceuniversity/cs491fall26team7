@@ -1,53 +1,22 @@
-// US46: Role-Based Access Control
+import { canAccessPage } from "../domain/Permissions";
 
-export const ROLES = Object.freeze({
-  RECIPIENT: "recipient",
-  BUSINESS: "business",
-  VOLUNTEER: "volunteer",
-  ADMIN: "admin",
-});
+export default function RoleRoute({ profile, page, setPage, children }) {
+  if (!canAccessPage(profile, page)) {
+    return (
+      <main className="container py-5 text-center">
+        <h1>Access Denied</h1>
 
-const ALL_ROLES = Object.values(ROLES);
+        <p role="alert">You do not have permission to access this page.</p>
 
-const PUBLIC_PAGES = [
-  "home",
-  "login",
-  "register",
-  "business",
-  "volunteer",
-  "forgot-password",
-];
-
-const PAGE_PERMISSIONS = Object.freeze({
-  "business-dashboard": [ROLES.BUSINESS],
-
-  browse: [ROLES.RECIPIENT],
-
-  eligibility: [ROLES.RECIPIENT],
-
-  "account-settings": ALL_ROLES,
-
-  preferences: ALL_ROLES,
-
-  "volunteer-training": [ROLES.VOLUNTEER],
-
-  "volunteer-deliveries": [ROLES.VOLUNTEER],
-
-  admin: [ROLES.ADMIN],
-
-  "report-issue": [ROLES.RECIPIENT, ROLES.BUSINESS, ROLES.VOLUNTEER],
-});
-
-export function canAccessPage(profile, page) {
-  if (PUBLIC_PAGES.includes(page)) {
-    return true;
+        <button
+          className="btn btn-primary"
+          onClick={() => setPage(profile ? "home" : "login")}
+        >
+          {profile ? "Return Home" : "Log In"}
+        </button>
+      </main>
+    );
   }
 
-  if (!profile?.role) {
-    return false;
-  }
-
-  const allowedRoles = PAGE_PERMISSIONS[page] ?? [];
-
-  return allowedRoles.includes(profile.role);
+  return children;
 }
