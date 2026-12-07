@@ -258,3 +258,67 @@
     transition: none;
   }
 }
+/* US47: Responsive registration forms */
+
+.register-card,
+.register-form,
+.register-form .form-group {
+  min-width: 0;
+}
+
+.register-form input,
+.register-form select,
+.register-form textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.register-error,
+.register-footer,
+.register-success,
+.verification-box,
+.approval-note,
+.field-error,
+.input-hint {
+  overflow-wrap: anywhere;
+}
+
+.register-button {
+  min-height: 44px;
+}
+
+@media (max-width: 600px) {
+  .register-page {
+    padding: 24px 12px;
+  }
+
+  .register-form input,
+  .register-form select,
+  .register-form textarea {
+    font-size: 1rem;
+    min-height: 44px;
+  }
+
+  .verification-box {
+    padding: 16px;
+  }
+
+  .verification-box h2 {
+    font-size: clamp(1.1rem, 5vw, 1.625rem);
+    letter-spacing: 1px;
+  }
+}
+
+@media (max-width: 360px) {
+  .register-card {
+    padding: 24px 16px;
+  }
+
+  .register-header {
+    margin-bottom: 24px;
+  }
+
+  .register-form {
+    gap: 16px;
+  }
+}

@@ -101,3 +101,39 @@
     transition: none;
   }
 }
+/* US47: Responsive delivery maps */
+
+.delivery-map,
+.delivery-map-canvas,
+.delivery-map .leaflet-container {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.delivery-route-summary {
+  max-width: 100%;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.delivery-route-summary i {
+  flex-shrink: 0;
+}
+
+.delivery-map .leaflet-control-attribution {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 360px) {
+  .delivery-map-canvas {
+    height: 190px;
+    min-height: 190px;
+  }
+
+  .delivery-route-summary {
+    padding: 8px 10px;
+  }
+}

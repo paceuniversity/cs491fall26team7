@@ -56,7 +56,9 @@
   border: 1px solid transparent;
   border-radius: 999px;
   cursor: pointer;
-  transition: color 0.18s ease, background 0.18s ease;
+  transition:
+    color 0.18s ease,
+    background 0.18s ease;
 }
 
 .home-nav-links button:hover {
@@ -81,7 +83,9 @@
   border: 1px solid var(--home-border);
   border-radius: 12px;
   cursor: pointer;
-  transition: border-color 0.18s ease, background 0.18s ease;
+  transition:
+    border-color 0.18s ease,
+    background 0.18s ease;
 }
 
 .home-ghost-button:hover {
@@ -101,7 +105,10 @@
   border-radius: 13px;
   box-shadow: 0 8px 18px rgb(55 111 91 / 20%);
   cursor: pointer;
-  transition: background 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+  transition:
+    background 0.18s ease,
+    transform 0.18s ease,
+    box-shadow 0.18s ease;
 }
 
 .home-primary-button:hover {
@@ -127,7 +134,9 @@
   border: 1.5px solid var(--home-teal);
   border-radius: 13px;
   cursor: pointer;
-  transition: background 0.18s ease, transform 0.18s ease;
+  transition:
+    background 0.18s ease,
+    transform 0.18s ease;
 }
 
 .home-card-button:hover {
@@ -493,7 +502,10 @@
   border-radius: var(--home-radius);
   box-shadow: var(--home-shadow);
   cursor: pointer;
-  transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+  transition:
+    border-color 0.18s ease,
+    transform 0.18s ease,
+    box-shadow 0.18s ease;
 }
 
 .home-role-card:hover {
@@ -590,7 +602,9 @@
   border: 0;
   border-bottom: 1px solid transparent;
   cursor: pointer;
-  transition: color 0.18s ease, border-color 0.18s ease;
+  transition:
+    color 0.18s ease,
+    border-color 0.18s ease;
 }
 
 .home-footer-links button:hover {
@@ -623,7 +637,9 @@
   border: none;
   border-radius: 50%;
   cursor: pointer;
-  transition: background 0.18s ease, transform 0.18s ease;
+  transition:
+    background 0.18s ease,
+    transform 0.18s ease;
 }
 
 #root .profile-icon-button:hover {
@@ -755,5 +771,95 @@
   .home-role-card:hover,
   #root .profile-icon-button:hover {
     transform: none;
+  }
+}
+/* US47: Mobile responsiveness */
+
+.home-nav-inner > *,
+.home-hero > *,
+.home-mission > *,
+.home-footer-inner > *,
+.home-step-card,
+.home-role-card {
+  min-width: 0;
+}
+
+.home-step-list {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+}
+
+.home-role-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+}
+
+.home-nav-links,
+.home-nav-actions,
+.home-footer-meta {
+  flex-wrap: wrap;
+}
+
+.home-role-body,
+.home-hero-row-label {
+  overflow-wrap: anywhere;
+}
+
+.home-role-chevron {
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .home-nav-inner {
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .home-nav-actions {
+    gap: 6px;
+    max-width: 100%;
+  }
+
+  .home-nav-links button {
+    min-height: 44px;
+  }
+
+  .home-hero {
+    gap: 24px;
+  }
+
+  .home-hero-panel {
+    min-width: 0;
+    padding: 18px 14px;
+  }
+
+  .home-hero-row {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .home-hero-row-pill {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    max-width: 100%;
+  }
+
+  .home-role-card {
+    gap: 10px;
+    padding: 16px 12px;
+  }
+
+  .home-footer-meta {
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 360px) {
+  .home-nav-actions {
+    margin-left: 0;
+  }
+
+  .home-role-icon {
+    width: 36px;
+    height: 36px;
   }
 }

@@ -233,3 +233,49 @@
   color: #0fa983;
   text-decoration: underline;
 }
+/* US47: Responsive login form */
+
+.login-card,
+.login-form,
+.login-form-group {
+  min-width: 0;
+}
+
+.login-form-group input {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.login-error,
+.login-footer {
+  overflow-wrap: anywhere;
+}
+
+#root .login-button {
+  min-height: 44px;
+}
+
+@media (max-width: 600px) {
+  .login-page {
+    padding: 24px 12px;
+  }
+
+  .login-form-group input {
+    font-size: 1rem;
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 360px) {
+  .login-card {
+    padding: 24px 16px;
+  }
+
+  .login-header {
+    margin-bottom: 24px;
+  }
+
+  .login-form {
+    gap: 16px;
+  }
+}

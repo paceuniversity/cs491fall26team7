@@ -81,3 +81,33 @@
     animation: none;
   }
 }
+/* US47: Responsive map loading and error states */
+
+.map-panel,
+.map-panel-status {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.map-panel-status p {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.map-panel-retry {
+  min-height: 44px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .map-panel-status {
+    padding: 14px;
+  }
+}
+
+@media (max-width: 360px) {
+  .map-panel {
+    --map-panel-height: 190px;
+  }
+}

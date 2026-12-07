@@ -54,3 +54,22 @@
     animation: countdown-badge-pulse 1.6s ease-in-out infinite;
   }
 }
+/* US47: Responsive countdown badge */
+
+.countdown-badge {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.countdown-badge i {
+  flex-shrink: 0;
+}
+
+@media (max-width: 360px) {
+  .countdown-badge {
+    padding: 2px 6px;
+    gap: 4px;
+  }
+}

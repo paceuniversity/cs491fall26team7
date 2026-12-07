@@ -7,7 +7,7 @@
 
   display: flex;
   justify-content: space-around;
-  align-items: center;
+  align-items: stretch;
   gap: 8px;
 
   background: #ffffff;
@@ -15,14 +15,17 @@
   box-shadow: 0 -4px 20px rgba(40, 70, 45, 0.07);
 
   padding: 10px 16px;
+  padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+
   box-sizing: border-box;
   z-index: 1000;
 }
 
 #root .bottom-nav button {
-  flex: 1;
+  flex: 1 1 0;
   min-width: 0;
   max-width: 180px;
+  min-height: 44px;
 
   display: flex;
   flex-direction: column;
@@ -45,6 +48,9 @@
   line-height: 1.3;
   text-align: center;
 
+  white-space: normal;
+  overflow-wrap: anywhere;
+
   cursor: pointer;
   transition: all 0.2s ease;
 }
@@ -52,6 +58,7 @@
 .bottom-nav button i {
   font-size: 21px;
   line-height: 1;
+  flex-shrink: 0;
 }
 
 #root .bottom-nav button:hover {
@@ -72,21 +79,55 @@
   outline-offset: 2px;
 }
 
-body {
-  padding-bottom: 90px;
-}
-
+/* US47: Mobile navigation */
 @media (max-width: 600px) {
   .bottom-nav {
-    justify-content: flex-start;
-    overflow-x: auto;
-    gap: 6px;
-    padding: 10px;
-    scrollbar-width: thin;
+    justify-content: space-evenly;
+    gap: 2px;
+
+    padding: 8px 4px;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
   }
 
   #root .bottom-nav button {
-    flex: 0 0 95px;
-    min-width: 95px;
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 120px;
+    padding: 6px 2px;
+    font-size: 10px;
+    gap: 4px;
+  }
+
+  .bottom-nav button i {
+    font-size: 19px;
+  }
+}
+
+/* US47: Smaller mobile devices */
+@media (max-width: 360px) {
+  #root .bottom-nav button {
+    font-size: 9px;
+    padding: 5px 2px;
+  }
+
+  .bottom-nav button i {
+    font-size: 18px;
+  }
+}
+.nav-label-desktop {
+  display: inline;
+}
+
+.nav-label-mobile {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .nav-label-desktop {
+    display: none;
+  }
+
+  .nav-label-mobile {
+    display: inline;
   }
 }

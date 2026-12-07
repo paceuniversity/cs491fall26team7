@@ -81,3 +81,39 @@
     padding: 8px;
   }
 }
+/* US47: Responsive text size controls */
+
+.text-size-control {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.text-size-control label,
+.text-size-control span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.text-size-control button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .text-size-control label {
+    flex-basis: 100%;
+    margin-right: 0;
+  }
+}
+
+@media (max-width: 360px) {
+  .text-size-control {
+    gap: 6px;
+  }
+
+  .text-size-control button {
+    padding: 8px;
+    min-width: 44px;
+  }
+}

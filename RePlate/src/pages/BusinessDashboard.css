@@ -217,8 +217,16 @@
   padding: 34px 36px;
   color: #ffffff;
   background:
-    radial-gradient(circle at 88% 6%, rgb(255 255 255 / 20%) 0 120px, transparent 121px),
-    radial-gradient(circle at 6% 110%, rgb(255 255 255 / 12%) 0 150px, transparent 151px),
+    radial-gradient(
+      circle at 88% 6%,
+      rgb(255 255 255 / 20%) 0 120px,
+      transparent 121px
+    ),
+    radial-gradient(
+      circle at 6% 110%,
+      rgb(255 255 255 / 12%) 0 150px,
+      transparent 151px
+    ),
     linear-gradient(135deg, var(--biz-navy), #168a8d 58%, var(--biz-teal));
   border: 1px solid rgb(23 197 156 / 40%);
   border-radius: 24px;
@@ -2302,5 +2310,177 @@
   .business-primary:active:not(:disabled),
   .business-secondary:active:not(:disabled) {
     transform: none;
+  }
+}
+/* US47: Responsive business dashboard */
+
+.business-request-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+}
+
+.business-stats {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+}
+
+.business-topbar > *,
+.business-hero > *,
+.business-request-card,
+.business-listing-card > *,
+.business-listing-grid,
+.business-listing-actions,
+.business-request-body,
+.business-location,
+.business-form-grid,
+.business-allergen-fieldset,
+.business-map-fullscreen-head > * {
+  min-width: 0;
+}
+
+.business-request-head,
+.business-request-actions,
+.business-brand {
+  flex-wrap: wrap;
+}
+
+.business-request-actions > button {
+  flex: 1 1 120px;
+  min-width: 0;
+  min-height: 44px;
+}
+
+.business-request-method,
+.business-request-status,
+.business-location-chip {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.business-request-card,
+.business-location-lines,
+.business-info-list,
+.business-error,
+.business-hint,
+.business-suggestion,
+.business-checkbox,
+.business-map-fullscreen-address {
+  overflow-wrap: anywhere;
+}
+
+.business-field input,
+.business-field select,
+.business-field textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.business-listing-actions {
+  max-width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.business-listing-actions .business-button {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Prevent fixed listing columns from crowding the sidebar */
+@media (min-width: 1025px) {
+  .business-listing-card {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  }
+
+  .business-listing-side {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .business-dashboard {
+    width: calc(100% - 24px);
+    padding-top: 12px;
+  }
+
+  .business-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .business-hero {
+    padding: 20px 16px;
+  }
+
+  .business-request-card,
+  .business-location,
+  .business-info {
+    padding: 16px;
+  }
+
+  .business-request-actions > button {
+    flex: 1 1 100%;
+  }
+
+  .business-primary,
+  .business-secondary,
+  .business-button,
+  .business-tab {
+    min-height: 44px;
+  }
+
+  .business-field input,
+  .business-field select,
+  .business-field textarea {
+    font-size: 1rem;
+  }
+
+  .business-field input,
+  .business-field select {
+    min-height: 44px;
+  }
+
+  .business-dashboard .business-modal {
+    max-height: 100vh;
+    max-height: 100dvh;
+  }
+
+  .business-dashboard .business-modal .business-form-grid {
+    padding: 16px;
+  }
+
+  .business-dashboard .business-modal-footer {
+    flex-wrap: wrap;
+    padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .business-dashboard .business-modal-close,
+  .business-map-fullscreen-close {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+  }
+
+  .business-map-dialog {
+    max-width: 100%;
+    max-height: calc(100dvh - 24px);
+  }
+}
+
+@media (max-width: 360px) {
+  .business-stats,
+  .business-allergen-grid,
+  .business-listing-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .business-stat {
+    padding: 14px;
+  }
+
+  .business-allergen-fieldset {
+    padding: 12px;
+  }
+
+  .business-notice,
+  .business-signed-out {
+    padding: 20px 16px;
   }
 }

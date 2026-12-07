@@ -119,3 +119,69 @@
     font-size: 24px;
   }
 }
+/* US47: Responsive account menu dialog */
+
+.account-menu-card,
+.account-menu-body,
+.account-menu-footer {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.account-menu-card {
+  max-width: 480px;
+  flex-shrink: 0;
+  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
+}
+
+.account-menu-title,
+.account-menu-subtitle {
+  overflow-wrap: anywhere;
+}
+
+.account-menu-subtitle {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.account-menu-close {
+  width: 44px;
+  height: 44px;
+}
+
+@media (max-width: 480px) {
+  .account-menu-overlay {
+    padding: 10px;
+  }
+
+  .account-menu-card {
+    max-height: calc(100vh - 20px);
+    max-height: calc(100dvh - 20px);
+    padding: 48px 18px 24px;
+  }
+
+  .account-menu-body {
+    margin-top: 20px;
+  }
+
+  .account-menu-footer {
+    margin-top: 20px;
+  }
+
+  .account-menu-close {
+    top: 8px;
+    right: 8px;
+  }
+}
+
+@media (max-width: 360px) {
+  .account-menu-card {
+    padding: 48px 14px 20px;
+  }
+
+  .account-menu-title {
+    font-size: 1.25rem;
+  }
+}

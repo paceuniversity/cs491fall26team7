@@ -1,7 +1,6 @@
-.bottom-nav {
-  position: fixed;
-  bottom: 0;
-  left: 0;
+/* US47: Responsive application layout */
+
+#root > div {
   width: 100%;
-  z-index: 1000;
+  min-width: 0;
 }

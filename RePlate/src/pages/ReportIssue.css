@@ -138,3 +138,66 @@
     font-size: 24px;
   }
 }
+/* US47: Responsive incident reporting */
+
+.report-container,
+.report-form {
+  min-width: 0;
+}
+
+.report-form input,
+.report-form select,
+.report-form textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.report-form input,
+.report-form select,
+.report-submit,
+.report-cancel {
+  min-height: 44px;
+}
+
+.report-header,
+.report-error,
+.report-success,
+.report-privacy,
+.report-character-count,
+.report-submit,
+.report-cancel {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .report-container {
+    width: calc(100% - 24px);
+    padding: 16px;
+  }
+
+  .report-header {
+    margin-bottom: 20px;
+  }
+
+  .report-form {
+    gap: 10px;
+  }
+
+  .report-form textarea {
+    min-height: 120px;
+  }
+
+  .report-privacy {
+    padding: 10px;
+  }
+}
+
+@media (max-width: 360px) {
+  .report-container {
+    padding: 12px;
+  }
+
+  .report-header h1 {
+    font-size: 1.25rem;
+  }
+}

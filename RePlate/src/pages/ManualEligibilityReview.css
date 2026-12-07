@@ -132,3 +132,71 @@
     flex-direction: column;
   }
 }
+/* US47: Responsive manual eligibility review */
+
+.manual-review-section,
+.review-list,
+.review-card,
+.review-card-header > * {
+  min-width: 0;
+}
+
+.review-list {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.review-card,
+.review-badge,
+.review-error,
+.review-success,
+.no-applications {
+  overflow-wrap: anywhere;
+}
+
+.review-badge {
+  max-width: 100%;
+}
+
+.review-actions {
+  flex-wrap: wrap;
+}
+
+#root .approve-button,
+#root .reject-button {
+  min-width: 0;
+  min-height: 44px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .manual-review-section {
+    margin: 20px 0;
+    padding: 14px;
+  }
+
+  .manual-review-header {
+    margin-bottom: 18px;
+  }
+
+  .manual-review-header h2 {
+    font-size: 1.25rem;
+  }
+
+  .review-card {
+    padding: 14px;
+  }
+
+  .review-actions {
+    gap: 8px;
+  }
+
+  #root .approve-button,
+  #root .reject-button {
+    width: 100%;
+  }
+
+  .no-applications {
+    padding: 16px;
+  }
+}
