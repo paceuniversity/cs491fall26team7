@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { onAuthStateChanged } from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, onSnapshot } from "firebase/firestore";
 import Register from "./Register.jsx";
 import Login from "./Login";
 import BusinessDashboard from "./pages/BusinessDashboard.jsx";
@@ -30,24 +30,39 @@ function App() {
   const [page, setPage] = useState("home");
   const [profile, setProfile] = useState(null);
 
+  // The profile is live: an admin approving eligibility, a saved address or a
+  // profile edit reaches every page without a re-login.
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+    let unsubscribeProfile = null;
+
+    const unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
+      if (unsubscribeProfile) {
+        unsubscribeProfile();
+        unsubscribeProfile = null;
+      }
+
       if (!currentUser) {
         setProfile(null);
         return;
       }
-      try {
-        const profileSnapshot = await getDoc(doc(db, "users", currentUser.uid));
-        setProfile(
-          profileSnapshot.exists()
-            ? { uid: currentUser.uid, ...profileSnapshot.data() }
-            : null,
-        );
-      } catch {
-        setProfile(null);
-      }
+
+      unsubscribeProfile = onSnapshot(
+        doc(db, "users", currentUser.uid),
+        (profileSnapshot) => {
+          setProfile(
+            profileSnapshot.exists()
+              ? { uid: currentUser.uid, ...profileSnapshot.data() }
+              : null,
+          );
+        },
+        () => setProfile(null),
+      );
     });
-    return unsubscribe;
+
+    return () => {
+      if (unsubscribeProfile) unsubscribeProfile();
+      unsubscribeAuth();
+    };
   }, []);
 
   //back Button functionality
@@ -67,6 +82,7 @@ function App() {
       {page === "forgot-password" && <ForgotPassword setPage={setPage} />}
       {page === "eligibility" && (
         <EligibilityVerification
+          profile={profile}
           userId={profile?.uid}
           role={profile?.role}
           setPage={setPage}

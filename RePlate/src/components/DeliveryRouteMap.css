@@ -62,6 +62,33 @@
   background: rgb(255 255 255 / 85%);
 }
 
+/* Route summary chip (real OSRM route) and the muted no-route fallback. */
+.delivery-route-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 7px 14px;
+  color: #0f6b4f;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  background: #eafaf3;
+  border: 1px solid #b9e6d4;
+  border-radius: 999px;
+}
+
+.delivery-route-summary i {
+  font-size: 0.95rem;
+}
+
+.delivery-route-summary--muted {
+  color: #60756a;
+  font-weight: 600;
+  background: #f4f7f6;
+  border-color: #e1e8e5;
+}
+
 @media (max-width: 640px) {
   .delivery-map-canvas {
     height: 210px;

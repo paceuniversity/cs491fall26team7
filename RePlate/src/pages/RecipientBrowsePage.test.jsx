@@ -3,8 +3,27 @@ import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { getDoc, onSnapshot } from "firebase/firestore";
+import { onSnapshot } from "firebase/firestore";
 import RecipientBrowsePage from "./RecipientBrowsePage";
+import {
+  cancelRequest,
+  createFoodRequest,
+  subscribeRecipientRequests,
+} from "../services/requestService";
+
+vi.mock("../services/requestService", () => ({
+  createFoodRequest: vi.fn(),
+  subscribeRecipientRequests: vi.fn(),
+  cancelRequest: vi.fn(),
+}));
+
+const { deliveryRouteMapMock } = vi.hoisted(() => ({
+  deliveryRouteMapMock: vi.fn(() => null),
+}));
+
+vi.mock("../components/DeliveryRouteMap.jsx", () => ({
+  default: deliveryRouteMapMock,
+}));
 
 vi.mock("../firebase", () => ({
   auth: { currentUser: { uid: "recipient-1" } },
@@ -24,13 +43,22 @@ vi.mock("firebase/firestore", () => ({
   where: vi.fn((field, operator, value) => ({ field, operator, value })),
   onSnapshot: vi.fn(),
   doc: vi.fn((_db, name, id) => ({ __type: name, id })),
-  getDoc: vi.fn(),
   updateDoc: vi.fn(),
   deleteField: vi.fn(() => "delete-field"),
   serverTimestamp: vi.fn(() => "timestamp"),
 }));
 
-const PROFILE = { uid: "recipient-1", role: "recipient", firstName: "Maya" };
+const PROFILE = {
+  uid: "recipient-1",
+  role: "recipient",
+  firstName: "Maya",
+  eligibility: { status: "verified", eligibilityTypes: ["low-income"] },
+};
+
+const UNVERIFIED_PROFILE = {
+  ...PROFILE,
+  eligibility: { status: "pending-review", eligibilityTypes: [] },
+};
 
 function localString(date) {
   const pad = (value) => String(value).padStart(2, "0");
@@ -101,11 +129,19 @@ const SALAD = {
 };
 
 let listingsListener = null;
+let accountListener = null;
 
 beforeEach(() => {
   listingsListener = null;
-  getDoc.mockResolvedValue({ exists: () => false, data: () => ({}) });
+  accountListener = null;
   onSnapshot.mockImplementation((ref, next) => {
+    if (ref?.__type === "users") {
+      accountListener = next;
+      return () => {
+        accountListener = null;
+      };
+    }
+
     listingsListener = next;
     return () => {};
   });
@@ -117,8 +153,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function renderPage(profile = PROFILE) {
-  return render(<RecipientBrowsePage profile={profile} />);
+function renderPage(profile = PROFILE, options = {}) {
+  return render(<RecipientBrowsePage profile={profile} {...options} />);
 }
 
 function emitListings(rows) {
@@ -128,6 +164,16 @@ function emitListings(rows) {
         id,
         data: () => ({ ...rest }),
       })),
+    });
+  });
+}
+
+function emitAccount(data) {
+  act(() => {
+    accountListener?.({
+      exists: () => Boolean(data),
+      id: "recipient-1",
+      data: () => (data ? { ...data } : {}),
     });
   });
 }
@@ -227,7 +273,7 @@ describe("RecipientBrowsePage", () => {
     expect(within(dialog).getByRole("button", { name: "Free Delivery" })).toBeDisabled();
     expect(
       within(dialog).getByRole("button", { name: "Confirm Food Request" }),
-    ).toBeDisabled();
+    ).not.toBeDisabled();
 
     await user.click(within(dialog).getByRole("button", { name: "Close" }));
 
@@ -251,7 +297,8 @@ describe("RecipientBrowsePage", () => {
     expect(within(footer).getByText("FREE")).toBeInTheDocument();
     expect(
       within(footer).getByRole("button", { name: "Confirm Food Request" }),
-    ).toBeDisabled();
+    ).not.toBeDisabled();
+    expect(within(footer).getByText("$0.00")).toBeInTheDocument();
     expect(
       within(footer).getByText(/You can cancel an eligible request later/),
     ).toBeInTheDocument();
@@ -292,15 +339,23 @@ describe("RecipientBrowsePage", () => {
 
     const dialog = screen.getByRole("dialog", { name: "Request Food" });
     const close = within(dialog).getByRole("button", { name: "Close" });
-    const pickup = within(dialog).getByRole("button", { name: "Pickup" });
 
     await waitFor(() => expect(dialog).toHaveFocus());
 
     await user.tab();
     expect(close).toHaveFocus();
 
-    await user.tab();
-    expect(pickup).toHaveFocus();
+    const focusables = Array.from(
+      dialog.querySelectorAll(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    );
+    expect(focusables[0]).toBe(close);
+
+    for (let index = 1; index < focusables.length; index += 1) {
+      await user.tab();
+      expect(document.activeElement).toBe(focusables[index]);
+    }
 
     await user.tab();
     expect(close).toHaveFocus();
@@ -444,9 +499,9 @@ describe("RecipientBrowsePage", () => {
     expect(screen.getByText("Garden salad")).toBeInTheDocument();
   });
 
-  it("toggles fulfilment mode and explains delivery is not live", async () => {
+  it("toggles fulfilment mode and explains how free delivery works", async () => {
     const user = userEvent.setup();
-    renderPage();
+    renderPage({...PROFILE, eligibility: undefined});
 
     const delivery = screen.getByRole("button", { name: "Delivery" });
     const pickup = screen.getByRole("button", { name: "Pickup" });
@@ -456,12 +511,19 @@ describe("RecipientBrowsePage", () => {
 
     expect(delivery).toHaveAttribute("aria-pressed", "true");
     expect(pickup).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByText(/pickup-only for now/i)).toBeInTheDocument();
-    expect(screen.getByText(/check your eligibility/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/free delivery is available to verified recipients/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/reviewed by the business/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/see whether free delivery becomes available/i),
+    ).toBeInTheDocument();
 
     await user.click(pickup);
 
-    expect(screen.queryByText(/pickup-only for now/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/free delivery is available to verified recipients/i),
+    ).not.toBeInTheDocument();
   });
 
   it("uses verified eligibility copy in the delivery note", async () => {
@@ -474,18 +536,20 @@ describe("RecipientBrowsePage", () => {
     await user.click(screen.getByRole("button", { name: "Delivery" }));
 
     expect(
-      screen.getByText(/free delivery will open for verified recipients/i),
+      screen.getByText(/you can choose free delivery in the request dialog/i),
     ).toBeInTheDocument();
   });
 
   it("maps legacy pending eligibility to under review in the delivery note", async () => {
     const user = userEvent.setup();
-    renderPage({ ...PROFILE, eligibilityStatus: "pending" });
+    renderPage({ ...PROFILE, eligibility: undefined, eligibilityStatus: "pending" });
 
     await user.click(screen.getByRole("button", { name: "Delivery" }));
 
     expect(
-      screen.getByText(/eligibility is still under review/i),
+      screen.getByText(
+        /still under review, so free delivery is unavailable for now/i,
+      ),
     ).toBeInTheDocument();
   });
 
@@ -579,7 +643,7 @@ describe("RecipientBrowsePage", () => {
     ).toBeDisabled();
     expect(
       within(dialog).getByRole("button", { name: "Confirm Food Request" }),
-    ).toBeDisabled();
+    ).not.toBeDisabled();
   });
 
   it("never renders expired listings, even with 'any' filters", () => {
@@ -823,5 +887,598 @@ describe("RecipientBrowsePage location popup", () => {
 
     await user.click(trigger);
     expect(popup()).toBeInTheDocument();
+  });
+});
+
+describe("RecipientBrowsePage request workflow", () => {
+  const VERIFIED_PROFILE = {
+    ...PROFILE,
+    eligibility: { status: "verified", eligibilityTypes: ["low-income"] },
+    location: {
+      formattedAddress: "5 Pine St",
+      apartment: "2B",
+      latitude: 40.7,
+      longitude: -73.9,
+    },
+  };
+  const PENDING_PROFILE = {
+    ...PROFILE,
+    eligibility: { status: "pending-review", eligibilityTypes: [] },
+    location: { formattedAddress: "5 Pine St" },
+  };
+  const VERIFIED_NO_ADDRESS = {
+    ...PROFILE,
+    eligibility: { status: "verified", eligibilityTypes: ["low-income"] },
+    location: null,
+  };
+
+  let requestsListener = null;
+
+  beforeEach(() => {
+    requestsListener = null;
+    subscribeRecipientRequests.mockImplementation((_uid, onNext) => {
+      requestsListener = onNext;
+      return () => {
+        requestsListener = null;
+      };
+    });
+    createFoodRequest.mockResolvedValue({ id: "request-1" });
+    cancelRequest.mockResolvedValue({});
+  });
+
+  function emitRequests(rows) {
+    act(() => {
+      requestsListener?.(rows);
+    });
+  }
+
+  async function openDialog(user) {
+    await user.click(screen.getByRole("button", { name: "Request Food" }));
+    return screen.getByRole("dialog", { name: "Request Food" });
+  }
+
+  it("sends a pickup request, closes the dialog and shows the banner", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    emitListings([BREAD]);
+
+    const dialog = await openDialog(user);
+    await user.click(
+      within(dialog).getByRole("button", { name: "Increase quantity" }),
+    );
+    await user.click(
+      within(dialog).getByRole("button", { name: "Confirm Food Request" }),
+    );
+
+    await waitFor(() => expect(createFoodRequest).toHaveBeenCalledTimes(1));
+    expect(createFoodRequest).toHaveBeenCalledWith(
+      {
+        profile: PROFILE,
+        listing: expect.objectContaining({
+          id: "listing-1",
+          businessName: "Green Leaf Cafe",
+        }),
+        quantity: 2,
+        method: "pickup",
+        deliveryAddress: "",
+      },
+      { now: expect.any(Date) },
+    );
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/Request sent to Green Leaf Cafe\./),
+    ).toBeInTheDocument();
+  });
+
+  it("sends only one request on a rapid double click", async () => {
+    const user = userEvent.setup();
+    let resolveCreate;
+    createFoodRequest.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveCreate = resolve;
+        }),
+    );
+    renderPage();
+    emitListings([BREAD]);
+
+    const dialog = await openDialog(user);
+    const confirm = within(dialog).getByRole("button", {
+      name: "Confirm Food Request",
+    });
+
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+
+    expect(createFoodRequest).toHaveBeenCalledTimes(1);
+    expect(
+      within(dialog).getByRole("button", { name: /sending request/i }),
+    ).toBeDisabled();
+
+    await act(async () => {
+      resolveCreate({ id: "request-1" });
+    });
+  });
+
+  it("clamps the quantity and blocks an over-max value", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    emitListings([BREAD]);
+
+    const dialog = await openDialog(user);
+    const input = within(dialog).getByLabelText("Quantity");
+
+    expect(input).toHaveValue(1);
+    expect(within(dialog).getByText("4 available")).toBeInTheDocument();
+
+    const increase = within(dialog).getByRole("button", {
+      name: "Increase quantity",
+    });
+    for (let step = 0; step < 6; step += 1) {
+      await user.click(increase);
+    }
+
+    expect(input).toHaveValue(4);
+    expect(increase).toBeDisabled();
+
+    fireEvent.change(input, { target: { value: "9" } });
+
+    expect(
+      within(dialog).getByText("Only 4 servings are available."),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("button", { name: "Confirm Food Request" }),
+    ).toBeDisabled();
+  });
+
+  it("lets a verified recipient choose free delivery with the saved address", async () => {
+    const user = userEvent.setup();
+    renderPage(VERIFIED_PROFILE);
+    emitListings([BREAD]);
+
+    const dialog = await openDialog(user);
+    const delivery = within(dialog).getByRole("button", {
+      name: "Free Delivery",
+    });
+
+    expect(delivery).not.toBeDisabled();
+    await user.click(delivery);
+
+    expect(delivery).toHaveAttribute("aria-pressed", "true");
+    expect(within(dialog).getByText("5 Pine St, 2B")).toBeInTheDocument();
+
+    await user.click(
+      within(dialog).getByRole("button", { name: "Confirm Food Request" }),
+    );
+
+    await waitFor(() => expect(createFoodRequest).toHaveBeenCalledTimes(1));
+    expect(createFoodRequest.mock.calls[0][0]).toMatchObject({
+      method: "delivery",
+      deliveryAddress: {
+        formattedAddress: "5 Pine St",
+        apartment: "2B",
+        area: "",
+        location: { latitude: 40.7, longitude: -73.9 },
+      },
+      quantity: 1,
+    });
+  });
+
+  it("passes a saved area and pin through to the request address", async () => {
+    const user = userEvent.setup();
+    renderPage(VERIFIED_PROFILE);
+    emitListings([BREAD]);
+    emitAccount({
+      eligibility: { status: "verified", eligibilityTypes: [] },
+      location: {
+        formattedAddress: "9 Elm St",
+        apartment: "",
+        area: "11211",
+        latitude: 40.71,
+        longitude: -73.95,
+      },
+    });
+
+    const dialog = await openDialog(user);
+    await user.click(within(dialog).getByRole("button", { name: "Free Delivery" }));
+    await user.click(
+      within(dialog).getByRole("button", { name: "Confirm Food Request" }),
+    );
+
+    await waitFor(() => expect(createFoodRequest).toHaveBeenCalledTimes(1));
+    expect(createFoodRequest.mock.calls[0][0].deliveryAddress).toEqual({
+      formattedAddress: "9 Elm St",
+      apartment: "",
+      area: "11211",
+      location: { latitude: 40.71, longitude: -73.95 },
+    });
+  });
+
+  it("warns that an address without a pin cannot be matched to a volunteer", async () => {
+    const user = userEvent.setup();
+    renderPage({
+      ...PROFILE,
+      location: { formattedAddress: "5 Pine St" },
+    });
+    emitListings([BREAD]);
+
+    const dialog = await openDialog(user);
+    await user.click(within(dialog).getByRole("button", { name: "Free Delivery" }));
+
+    expect(
+      within(dialog).getByText(/add an exact address so we can match a volunteer/i),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("button", { name: "Confirm Food Request" }),
+    ).not.toBeDisabled();
+  });
+
+  it("blocks food requests for an unverified recipient with a gate note", async () => {
+    const user = userEvent.setup();
+    renderPage(PENDING_PROFILE);
+    emitListings([BREAD]);
+
+    const requestButton = screen.getByRole("button", { name: "Request Food" });
+    expect(requestButton).toBeDisabled();
+    expect(requestButton).toHaveAttribute(
+      "title",
+      "Eligibility must be verified to request food. Check your eligibility.",
+    );
+    expect(requestButton).toHaveAttribute(
+      "aria-describedby",
+      "recipient-request-gate",
+    );
+    expect(
+      screen.getByText(/eligibility must be verified to request food/i),
+    ).toBeInTheDocument();
+
+    await user.click(requestButton);
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(createFoodRequest).not.toHaveBeenCalled();
+  });
+
+  it("navigates to the eligibility page from the gate note", async () => {
+    const user = userEvent.setup();
+    const onNavigate = vi.fn();
+    renderPage(UNVERIFIED_PROFILE, { onNavigate });
+    emitListings([BREAD]);
+
+    await user.click(screen.getByRole("button", { name: "Go to eligibility" }));
+
+    expect(onNavigate).toHaveBeenCalledWith("eligibility");
+  });
+
+  it("leaves requests enabled for a verified recipient", () => {
+    renderPage();
+    emitListings([BREAD]);
+
+    expect(screen.getByRole("button", { name: "Request Food" })).not.toBeDisabled();
+    expect(
+      screen.queryByText(/eligibility must be verified to request food/i),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Go to eligibility" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("picks up an admin approval from the live account snapshot", async () => {
+    const user = userEvent.setup();
+    renderPage(PENDING_PROFILE);
+    emitListings([BREAD]);
+
+    await user.click(screen.getByRole("button", { name: "Request Food" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    emitAccount({ eligibility: { status: "verified", eligibilityTypes: [] } });
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Request Food" }),
+      ).not.toBeDisabled(),
+    );
+    expect(
+      screen.queryByText(/eligibility must be verified to request food/i),
+    ).not.toBeInTheDocument();
+
+    const dialog = await openDialog(user);
+    expect(
+      within(dialog).getByRole("button", { name: "Free Delivery" }),
+    ).toBeInTheDocument();
+  });
+
+  it("uses a delivery address saved in the live account snapshot", async () => {
+    const user = userEvent.setup();
+    renderPage(PENDING_PROFILE);
+    emitListings([BREAD]);
+
+    emitAccount({
+      eligibility: { status: "verified", eligibilityTypes: [] },
+      location: {
+        formattedAddress: "9 Elm St",
+        apartment: "",
+        latitude: 40.7,
+        longitude: -73.9,
+      },
+    });
+
+    await waitFor(() =>
+      expect(screen.getByText("9 Elm St")).toBeInTheDocument(),
+    );
+
+    const dialog = await openDialog(user);
+    const delivery = within(dialog).getByRole("button", { name: "Free Delivery" });
+    expect(delivery).not.toBeDisabled();
+
+    await user.click(delivery);
+    expect(within(dialog).getByText("9 Elm St")).toBeInTheDocument();
+  });
+
+  it("keeps the delivery reason inside the dialog for a verified recipient", async () => {
+    const user = userEvent.setup();
+    renderPage(VERIFIED_PROFILE);
+    emitListings([BREAD]);
+
+    const dialog = await openDialog(user);
+
+    expect(
+      within(dialog).getByText(/free delivery is available to verified eligible recipients/i),
+    ).toBeInTheDocument();
+  });
+
+  it("explains that an address is needed when eligibility is verified", async () => {
+    const user = userEvent.setup();
+    renderPage(VERIFIED_NO_ADDRESS);
+    emitListings([BREAD]);
+
+    const dialog = await openDialog(user);
+
+    expect(
+      within(dialog).getByRole("button", { name: "Free Delivery" }),
+    ).toBeDisabled();
+    expect(
+      within(dialog).getByText("Add an address to use free delivery."),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps the dialog open and re-enables Confirm when the service rejects", async () => {
+    const user = userEvent.setup();
+    createFoodRequest.mockRejectedValueOnce(
+      new Error("This listing is no longer available."),
+    );
+    renderPage();
+    emitListings([BREAD]);
+
+    const dialog = await openDialog(user);
+    const confirm = within(dialog).getByRole("button", {
+      name: "Confirm Food Request",
+    });
+    await user.click(confirm);
+
+    await waitFor(() =>
+      expect(
+        within(dialog).getByText("This listing is no longer available."),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.getByRole("dialog")).toBe(dialog);
+    expect(
+      within(dialog).getByRole("button", { name: "Confirm Food Request" }),
+    ).not.toBeDisabled();
+  });
+
+  it("explains a Firestore permission failure in the request dialog", async () => {
+    const user = userEvent.setup();
+    const permissionError = Object.assign(
+      new Error("Missing or insufficient permissions."),
+      { code: "permission-denied" },
+    );
+    createFoodRequest.mockRejectedValueOnce(permissionError);
+    renderPage();
+    emitListings([BREAD]);
+
+    const dialog = await openDialog(user);
+    await user.click(
+      within(dialog).getByRole("button", { name: "Confirm Food Request" }),
+    );
+
+    await waitFor(() =>
+      expect(
+        within(dialog).getByText(
+          "We couldn't send your request because the app isn't allowed to save it yet. Please try again later or contact support.",
+        ),
+      ).toBeInTheDocument(),
+    );
+    expect(
+      within(dialog).queryByText("Missing or insufficient permissions."),
+    ).not.toBeInTheDocument();
+  });
+
+  it("lists tracked requests with status pills and a cancel action", () => {
+    renderPage();
+    emitListings([BREAD]);
+    emitRequests([
+      {
+        id: "request-1",
+        foodName: "Prepared sandwiches",
+        businessName: "Green Leaf Cafe",
+        quantity: 2,
+        method: "pickup",
+        status: "pending",
+        createdAt: 200,
+        pickupStartTime: "2026-12-07T17:00",
+      },
+      {
+        id: "request-2",
+        foodName: "Garden salad",
+        businessName: "Green Leaf Cafe",
+        quantity: 1,
+        method: "delivery",
+        status: "completed",
+        createdAt: 100,
+        pickupStartTime: "2026-12-07T18:00",
+      },
+    ]);
+
+    expect(screen.getByLabelText("2 requests")).toHaveTextContent("2");
+    expect(screen.getByText("Pending business approval")).toBeInTheDocument();
+    expect(screen.getByText("Completed")).toBeInTheDocument();
+    expect(screen.getByText(/Free delivery/)).toBeInTheDocument();
+
+    const cards = document.querySelectorAll(".recipient-request-card");
+    expect(cards).toHaveLength(2);
+    expect(
+      within(cards[0]).getByRole("button", { name: "Cancel request" }),
+    ).toBeInTheDocument();
+    expect(
+      within(cards[1]).queryByRole("button", { name: "Cancel request" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows the assigned volunteer for delivery requests only", () => {
+    renderPage();
+    emitListings([BREAD]);
+    emitRequests([
+      {
+        id: "request-named",
+        foodName: "Prepared sandwiches",
+        businessName: "Green Leaf Cafe",
+        quantity: 1,
+        method: "delivery",
+        status: "volunteer_assigned",
+        volunteerId: "volunteer-1",
+        volunteerName: "Maya Chen",
+        createdAt: 300,
+        pickupStartTime: "2026-12-07T17:00",
+      },
+      {
+        id: "request-id-only",
+        foodName: "Garden salad",
+        businessName: "Green Leaf Cafe",
+        quantity: 1,
+        method: "delivery",
+        status: "awaiting_volunteer",
+        volunteerId: "volunteer-2",
+        createdAt: 200,
+        pickupStartTime: "2026-12-07T18:00",
+      },
+      {
+        id: "request-pickup",
+        foodName: "Bread basket",
+        businessName: "Green Leaf Cafe",
+        quantity: 1,
+        method: "pickup",
+        status: "volunteer_assigned",
+        volunteerId: "volunteer-3",
+        volunteerName: "Robin Diaz",
+        createdAt: 100,
+        pickupStartTime: "2026-12-07T19:00",
+      },
+    ]);
+
+    const cards = document.querySelectorAll(".recipient-request-card");
+    expect(cards).toHaveLength(3);
+
+    const named = cards[0].querySelector(".recipient-request-volunteer");
+    expect(named).toHaveTextContent("Volunteer: Maya Chen");
+
+    const idOnly = cards[1].querySelector(".recipient-request-volunteer");
+    expect(idOnly).toHaveTextContent("Volunteer assigned");
+
+    expect(cards[2].querySelector(".recipient-request-volunteer")).toBeNull();
+  });
+
+  it("renders the route map for a tracked delivery with both pins", async () => {
+    renderPage();
+    emitListings([BREAD]);
+    emitRequests([
+      {
+        id: "request-map",
+        foodName: "Prepared sandwiches",
+        businessName: "Green Leaf Cafe",
+        quantity: 1,
+        method: "delivery",
+        status: "volunteer_assigned",
+        volunteerName: "Maya Chen",
+        createdAt: 300,
+        pickupStartTime: "2026-12-07T17:00",
+        pickupLocation: { latitude: 40.7411, longitude: -73.9897 },
+        deliveryLocation: { latitude: 40.71, longitude: -73.95 },
+      },
+    ]);
+
+    await waitFor(() =>
+      expect(
+        document.querySelector(".recipient-request-map"),
+      ).toBeInTheDocument(),
+    );
+    expect(deliveryRouteMapMock).toHaveBeenCalled();
+
+    const props = deliveryRouteMapMock.mock.calls.at(-1)[0];
+    expect(props).toMatchObject({
+      pickup: { latitude: 40.7411, longitude: -73.9897 },
+      dropoff: { latitude: 40.71, longitude: -73.95 },
+      title: "Delivery route for Prepared sandwiches",
+      variant: "navigation",
+    });
+  });
+
+  it("asks for a volunteer before showing a route when pins are missing", () => {
+    renderPage();
+    emitListings([BREAD]);
+    emitRequests([
+      {
+        id: "request-no-pins",
+        foodName: "Garden salad",
+        businessName: "Green Leaf Cafe",
+        quantity: 1,
+        method: "delivery",
+        status: "awaiting_volunteer",
+        createdAt: 200,
+        pickupStartTime: "2026-12-07T18:00",
+        deliveryAddress: "5 Pine St",
+      },
+    ]);
+
+    expect(
+      screen.getByText("Route available once a volunteer accepts"),
+    ).toBeInTheDocument();
+    expect(document.querySelector(".recipient-request-map")).toBeNull();
+    expect(deliveryRouteMapMock).not.toHaveBeenCalled();
+  });
+
+  it("cancels a cancellable request through the service", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    emitListings([BREAD]);
+    emitRequests([
+      {
+        id: "request-1",
+        foodName: "Prepared sandwiches",
+        businessName: "Green Leaf Cafe",
+        quantity: 2,
+        method: "pickup",
+        status: "accepted",
+        createdAt: 200,
+        pickupStartTime: "2026-12-07T17:00",
+      },
+    ]);
+
+    await user.click(screen.getByRole("button", { name: "Cancel request" }));
+
+    await waitFor(() =>
+      expect(cancelRequest).toHaveBeenCalledWith("request-1", "recipient-1"),
+    );
+  });
+
+  it("shows the empty state when there are no requests", () => {
+    renderPage();
+    emitListings([BREAD]);
+    emitRequests([]);
+
+    expect(screen.getByText("No requests yet")).toBeInTheDocument();
+    expect(
+      screen.getByText("Request food from a listing above."),
+    ).toBeInTheDocument();
   });
 });

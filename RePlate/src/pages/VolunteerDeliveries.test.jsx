@@ -71,6 +71,7 @@ describe("VolunteerDeliveries", () => {
     expect(acceptDeliveryRequest).toHaveBeenCalledWith(
       "delivery-1",
       "volunteer-1",
+      { volunteerName: "" },
     );
     expect(
       await screen.findByText(
@@ -78,6 +79,25 @@ describe("VolunteerDeliveries", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText("Prepared sandwiches")).not.toBeInTheDocument();
+  });
+
+  it("sends the volunteer name when accepting", async () => {
+    const user = userEvent.setup();
+    render(
+      <VolunteerDeliveries
+        profile={{ ...APPROVED_VOLUNTEER, name: "Maya Chen" }}
+      />,
+    );
+
+    await user.click(
+      await screen.findByRole("button", { name: "Accept delivery" }),
+    );
+
+    expect(acceptDeliveryRequest).toHaveBeenCalledWith(
+      "delivery-1",
+      "volunteer-1",
+      { volunteerName: "Maya Chen" },
+    );
   });
 
   it("updates an assigned delivery from accepted to picked up", async () => {
@@ -180,6 +200,31 @@ describe("VolunteerDeliveries", () => {
         "There are no available delivery opportunities in your area right now.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("flags an opportunity that matched without any area information", async () => {
+    vi.mocked(getAvailableDeliveryOpportunities).mockResolvedValue([
+      {
+        id: "delivery-area-less",
+        foodSummary: "Surprise pastry box",
+        quantity: 4,
+        pickupWindowStart: "2026-11-10T17:00:00.000Z",
+      },
+    ]);
+
+    render(<VolunteerDeliveries profile={APPROVED_VOLUNTEER} />);
+
+    expect(
+      await screen.findByText("Surprise pastry box"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Area not specified")).toBeInTheDocument();
+  });
+
+  it("does not flag an opportunity that has a known area", async () => {
+    render(<VolunteerDeliveries profile={APPROVED_VOLUNTEER} />);
+
+    expect(await screen.findByText("Prepared sandwiches")).toBeInTheDocument();
+    expect(screen.queryByText("Area not specified")).not.toBeInTheDocument();
   });
 
   it("greets the volunteer by first name", async () => {

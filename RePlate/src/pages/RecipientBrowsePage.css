@@ -1053,6 +1053,240 @@
     background: #e7f2f7;
 }
 
+/* Page-level flash message */
+
+.recipient-flash {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 2px 14px;
+    padding: 12px 16px;
+    color: #1f5c46;
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1.45;
+    background: #eafaf3;
+    border: 1px solid #b9e6d4;
+    border-radius: 12px;
+}
+
+.recipient-flash i {
+    color: var(--recipient-teal);
+    font-size: 1rem;
+}
+
+.recipient-flash--error {
+    color: #8a302c;
+    background: #fff7f6;
+    border-color: #efcbc8;
+}
+
+/* Eligibility gate shown once above the listings grid. */
+
+.recipient-request-gate {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 16px;
+    padding: 12px 16px;
+    color: #6b4a12;
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1.45;
+    background: #fffaf0;
+    border: 1px solid #f0dfb8;
+    border-radius: 12px;
+}
+
+.recipient-request-gate i {
+    color: #b07d1a;
+    font-size: 1rem;
+}
+
+.recipient-request-gate-link {
+    padding: 6px 12px;
+    color: #6b4a12;
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 700;
+    background: #ffffff;
+    border: 1px solid #e2c98d;
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+.recipient-request-gate-link:hover {
+    background: #fdf3dd;
+}
+
+.request-food-button:disabled {
+    color: #7a8a84;
+    background: #e8eeeb;
+    box-shadow: none;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.request-food-button:disabled:hover {
+    background: #e8eeeb;
+    box-shadow: none;
+    transform: none;
+}
+
+/* My requests tracker */
+
+.recipient-requests {
+    margin-top: 28px;
+}
+
+.recipient-requests .recipient-section-head {
+    margin-bottom: 12px;
+}
+
+.recipient-requests-status {
+    margin: 0 0 12px;
+    color: var(--recipient-muted);
+    font-size: 0.92rem;
+}
+
+.recipient-requests-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 14px;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.recipient-request-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 16px 18px;
+    background: #ffffff;
+    border: 1px solid var(--recipient-border);
+    border-radius: 16px;
+    box-shadow: 0 8px 20px rgb(36 61 50 / 6%);
+}
+
+.recipient-request-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.recipient-request-head h3 {
+    margin: 0;
+    color: var(--recipient-navy);
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.recipient-request-meta {
+    margin: 0;
+    color: #60756a;
+    font-size: 0.84rem;
+    line-height: 1.4;
+}
+
+.recipient-request-volunteer {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: #0f6b4f;
+    font-weight: 600;
+}
+
+.recipient-request-map-hint {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-style: italic;
+}
+
+/* The lazy Leaflet map sits inside the request card with a bounded height. */
+.recipient-request-map {
+    margin-top: 10px;
+    border-radius: 16px;
+    overflow: hidden;
+}
+
+.recipient-request-map .delivery-map {
+    margin: 0;
+}
+
+.recipient-request-map .delivery-map-canvas {
+    height: 220px;
+    min-height: 220px;
+    border-radius: 16px;
+}
+
+.recipient-request-cancel {
+    align-self: flex-start;
+    margin-top: 4px;
+    padding: 8px 14px;
+    color: #8a302c;
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 700;
+    background: #fff7f6;
+    border: 1px solid #efcbc8;
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+.recipient-request-cancel:hover:not(:disabled) {
+    background: #fdeceb;
+}
+
+.recipient-request-cancel:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+.recipient-status-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    white-space: nowrap;
+    border-radius: 999px;
+}
+
+.recipient-status-pill--pending {
+    color: #8a5a00;
+    background: #fff8e6;
+    border: 1px solid #f0d58c;
+}
+
+.recipient-status-pill--progress {
+    color: #0f6b4f;
+    background: #eafaf3;
+    border: 1px solid var(--recipient-teal);
+}
+
+.recipient-status-pill--ok {
+    color: #1f5c46;
+    background: #eaf7f1;
+    border: 1px solid #cfe9dd;
+}
+
+.recipient-status-pill--done {
+    color: #376f5b;
+    background: #eef8f3;
+    border: 1px solid #cfe6da;
+}
+
+.recipient-status-pill--muted {
+    color: #60756a;
+    background: #f1f7f4;
+    border: 1px solid var(--recipient-border);
+}
+
 /* Request modal */
 
 .request-window-overlay {
@@ -1214,11 +1448,164 @@
     cursor: not-allowed;
 }
 
+/* Request quantity picker */
+
+.request-quantity {
+    margin-top: 16px;
+}
+
+.request-quantity label {
+    display: block;
+    margin-bottom: 6px;
+    color: #60756a;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.request-quantity-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.request-quantity-step {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    color: #0f766e;
+    font: inherit;
+    font-size: 1.1rem;
+    font-weight: 700;
+    background: var(--recipient-soft);
+    border: 1px solid var(--recipient-border);
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+.request-quantity-step:hover:not(:disabled) {
+    background: #e7f2f7;
+}
+
+.request-quantity-step:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.request-quantity input {
+    width: 84px;
+    padding: 9px 10px;
+    color: var(--recipient-ink);
+    font: inherit;
+    font-size: 1rem;
+    text-align: center;
+    background: #ffffff;
+    border: 1px solid var(--recipient-border);
+    border-radius: 10px;
+}
+
+.request-quantity input:focus {
+    border-color: #17c59c;
+    outline: none;
+    box-shadow: 0 0 0 3px rgb(23 197 156 / 18%);
+}
+
+.request-quantity-available {
+    margin: 6px 0 0;
+    color: #60756a;
+    font-size: 0.8rem;
+}
+
+.request-quantity-error,
+.request-error {
+    margin: 8px 0 0;
+    color: #8a302c;
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+/* Saved delivery address inside the request dialog */
+
+.request-delivery-address {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    margin-top: 10px;
+    padding: 12px 14px;
+    background: var(--recipient-soft);
+    border: 1px solid var(--recipient-border);
+    border-radius: 12px;
+}
+
+.request-delivery-address-label {
+    width: 100%;
+    margin: 0;
+    color: #60756a;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.request-delivery-address-value {
+    margin: 0;
+    color: var(--recipient-ink);
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.request-delivery-address-edit {
+    margin-left: auto;
+    padding: 4px 8px;
+    color: #0f766e;
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-decoration: underline;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+}
+
+.request-delivery-address-edit:hover {
+    color: #0a647d;
+}
+
+/* Free-food price row */
+
+.request-price-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 0;
+    color: #60756a;
+    font-size: 0.9rem;
+}
+
 .delivery-note {
     margin: 10px 0 0;
     color: var(--recipient-muted);
     font-size: 0.78rem;
     line-height: 1.45;
+}
+
+.delivery-match-note {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 8px 0 0;
+    padding: 8px 12px;
+    color: #6b4a12;
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.4;
+    background: #fffaf0;
+    border: 1px solid #f0dfb8;
+    border-radius: 10px;
 }
 
 .request-window-footer {
@@ -1377,6 +1764,10 @@
     }
 
     .recipient-food-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .recipient-requests-grid {
         grid-template-columns: 1fr;
     }
 }
