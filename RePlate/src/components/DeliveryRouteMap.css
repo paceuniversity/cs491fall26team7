@@ -1,0 +1,76 @@
+.delivery-map {
+  margin: 4px 0 18px;
+}
+
+.delivery-map-canvas {
+  width: 100%;
+  height: 240px;
+  min-height: 240px;
+  overflow: hidden;
+  background: #e8f3ef;
+  border: 1px solid #cfe1da;
+  border-radius: 18px;
+}
+
+.delivery-map-canvas:focus-visible {
+  outline: 3px solid #8eae92;
+  outline-offset: 3px;
+}
+
+.delivery-map-pin {
+  background: transparent;
+  border: 0;
+}
+
+.delivery-map-pin-dot {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border: 3px solid #ffffff;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  box-shadow: 0 4px 12px rgb(10 100 125 / 35%);
+}
+
+.delivery-map .leaflet-container {
+  font-family: inherit;
+  background: #e8f3ef;
+}
+
+.delivery-map .leaflet-control-attribution {
+  font-size: 0.68rem;
+}
+
+.delivery-map--minimal .leaflet-container,
+.delivery-map--minimal .delivery-map-canvas {
+  background: #ffffff;
+}
+
+.delivery-map--minimal .leaflet-control-zoom a {
+  color: #0a647d;
+  background: #ffffff;
+  border-color: #dcebe5;
+}
+
+.delivery-map--minimal .leaflet-control-zoom a:hover {
+  color: #0f6b4f;
+  background: #eafaf3;
+}
+
+.delivery-map--minimal .leaflet-control-attribution {
+  color: #60756a;
+  background: rgb(255 255 255 / 85%);
+}
+
+@media (max-width: 640px) {
+  .delivery-map-canvas {
+    height: 210px;
+    min-height: 210px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .delivery-map-canvas {
+    transition: none;
+  }
+}

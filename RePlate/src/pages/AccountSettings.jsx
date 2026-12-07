@@ -1,7 +1,7 @@
 import { signOut } from "firebase/auth";
 import { auth } from "../firebase";
 import TextSizeControl from "../components/TextSizeControl";
-import "./AccountSettings.css";
+import "./Accountsettings.css";
 
 export default function AccountSettings({ profile, setPage }) {
   const handleLogout = async () => {

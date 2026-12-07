@@ -136,3 +136,65 @@ export async function updateDeliveryStatus(
     };
   });
 }
+
+// Firestore Timestamps, Dates, ISO strings, numbers and nulls all show up in
+// delivery docs, so reduce them to milliseconds and treat anything unknown as 0.
+function toSortableTime(value) {
+  if (value == null) return 0;
+  if (typeof value === "number") return Number.isFinite(value) ? value : 0;
+  if (value instanceof Date) {
+    const time = value.getTime();
+    return Number.isFinite(time) ? time : 0;
+  }
+  if (typeof value === "string") {
+    const parsed = Date.parse(value);
+    return Number.isNaN(parsed) ? 0 : parsed;
+  }
+  if (typeof value.toMillis === "function") {
+    const millis = value.toMillis();
+    return Number.isFinite(millis) ? millis : 0;
+  }
+  if (typeof value.seconds === "number") {
+    return Number.isFinite(value.seconds) ? value.seconds * 1000 : 0;
+  }
+  return 0;
+}
+
+function compareNewestFirst(first, second) {
+  const firstTimes = [
+    toSortableTime(first.deliveredAt),
+    toSortableTime(first.updatedAt),
+    toSortableTime(first.pickupWindowStart),
+  ];
+  const secondTimes = [
+    toSortableTime(second.deliveredAt),
+    toSortableTime(second.updatedAt),
+    toSortableTime(second.pickupWindowStart),
+  ];
+
+  for (let index = 0; index < firstTimes.length; index += 1) {
+    if (firstTimes[index] !== secondTimes[index]) {
+      return secondTimes[index] - firstTimes[index];
+    }
+  }
+
+  return 0;
+}
+
+export async function getCompletedDeliveries(volunteerId) {
+  if (!volunteerId) return [];
+
+  const completedQuery = query(
+    collection(db, DELIVERY_REQUESTS_COLLECTION),
+    where("volunteerId", "==", volunteerId),
+  );
+  const snapshot = await getDocs(completedQuery);
+
+  return snapshot.docs
+    .map((deliveryDocument) => ({
+      id: deliveryDocument.id,
+      ...deliveryDocument.data(),
+    }))
+    .filter((delivery) => delivery.status === DELIVERY_STATUS.DELIVERED)
+    .sort(compareNewestFirst);
+}

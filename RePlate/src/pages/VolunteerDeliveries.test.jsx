@@ -1,20 +1,28 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   acceptDeliveryRequest,
   getAssignedDeliveries,
   getAvailableDeliveryOpportunities,
+  getCompletedDeliveries,
   updateDeliveryStatus,
 } from "../services/deliveryService";
 import VolunteerDeliveries from "./VolunteerDeliveries";
+import { signOut } from "firebase/auth";
+
+vi.mock("firebase/auth", () => ({
+  getAuth: vi.fn(() => ({ currentUser: { uid: "volunteer-1", email: "maya@example.test" } })),
+  signOut: vi.fn().mockResolvedValue(undefined),
+}));
 
 vi.mock("../services/deliveryService", () => ({
   acceptDeliveryRequest: vi.fn(),
   getAssignedDeliveries: vi.fn(),
   getAvailableDeliveryOpportunities: vi.fn(),
+  getCompletedDeliveries: vi.fn(),
   updateDeliveryStatus: vi.fn(),
 }));
 
@@ -43,6 +51,7 @@ describe("VolunteerDeliveries", () => {
       },
     ]);
     vi.mocked(getAssignedDeliveries).mockResolvedValue([]);
+    vi.mocked(getCompletedDeliveries).mockResolvedValue([]);
     vi.mocked(updateDeliveryStatus).mockResolvedValue({
       id: "delivery-2",
       foodSummary: "Grocery box",
@@ -171,5 +180,135 @@ describe("VolunteerDeliveries", () => {
         "There are no available delivery opportunities in your area right now.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("greets the volunteer by first name", async () => {
+    render(
+      <VolunteerDeliveries
+        profile={{ ...APPROVED_VOLUNTEER, name: "Lavisha Gehani" }}
+      />,
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "Welcome back, Lavisha" }),
+    ).toBeInTheDocument();
+  });
+
+  it("summarizes available, accepted and completed deliveries", async () => {
+    vi.mocked(getAssignedDeliveries).mockResolvedValue([
+      {
+        id: "delivery-3",
+        foodSummary: "Rice trays",
+        status: "accepted",
+        volunteerId: "volunteer-1",
+      },
+    ]);
+    vi.mocked(getCompletedDeliveries).mockResolvedValue([
+      {
+        id: "delivery-4",
+        foodSummary: "Soup pots",
+        status: "delivered",
+        volunteerId: "volunteer-1",
+        deliveredAt: "2026-11-01T15:00:00.000Z",
+      },
+      {
+        id: "delivery-5",
+        foodSummary: "Bread crates",
+        status: "delivered",
+        volunteerId: "volunteer-1",
+        deliveredAt: "2026-11-02T15:00:00.000Z",
+      },
+    ]);
+
+    render(<VolunteerDeliveries profile={APPROVED_VOLUNTEER} />);
+
+    const stats = await screen.findByRole("region", {
+      name: "Delivery summary",
+    });
+    const availableCard = within(stats).getByText("Available").closest("article");
+    const acceptedCard = within(stats).getByText("Accepted").closest("article");
+    const completedCard = within(stats)
+      .getByText("Completed")
+      .closest("article");
+
+    expect(within(availableCard).getByText("1")).toBeInTheDocument();
+    expect(within(acceptedCard).getByText("1")).toBeInTheDocument();
+    expect(await within(completedCard).findByText("2")).toBeInTheDocument();
+  });
+
+  it("shows pickup and drop-off details without a map when no coordinates exist", async () => {
+    vi.mocked(getAvailableDeliveryOpportunities).mockResolvedValue([]);
+    vi.mocked(getAssignedDeliveries).mockResolvedValue([
+      {
+        id: "delivery-6",
+        foodSummary: "Soup tray",
+        status: "accepted",
+        volunteerId: "volunteer-1",
+        pickupAddress: "12 Main St",
+        deliveryAddress: "88 Oak Ave",
+      },
+    ]);
+
+    render(<VolunteerDeliveries profile={APPROVED_VOLUNTEER} />);
+
+    expect(await screen.findByText("Soup tray")).toBeInTheDocument();
+    expect(screen.getByText("Pickup")).toBeInTheDocument();
+    expect(screen.getByText("12 Main St")).toBeInTheDocument();
+    expect(screen.getByText("Drop-off")).toBeInTheDocument();
+    expect(screen.getByText("88 Oak Ave")).toBeInTheDocument();
+    expect(document.querySelector(".leaflet-container")).toBeNull();
+  });
+});
+
+describe("VolunteerDeliveries account menu", () => {
+  const NAMED_VOLUNTEER = { ...APPROVED_VOLUNTEER, name: "Maya Chen" };
+
+  beforeEach(() => {
+    cleanup();
+  });
+
+  it("opens the shared account menu from the hero", async () => {
+    const user = userEvent.setup();
+    render(<VolunteerDeliveries profile={NAMED_VOLUNTEER} />);
+
+    await user.click(screen.getByRole("button", { name: "Account menu" }));
+
+    const dialog = screen.getByRole("dialog", { name: "Maya Chen" });
+    expect(
+      within(dialog).getByRole("button", { name: /^settings/i }),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole("button", { name: /change password/i }),
+    ).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: /^settings/i }));
+
+    const settings = screen.getByRole("dialog", { name: "Account Settings" });
+    expect(
+      within(settings).getByRole("button", { name: /change password/i }),
+    ).toBeInTheDocument();
+  });
+
+  it("logs out only after the confirmation and navigates home", async () => {
+    const user = userEvent.setup();
+    const onNavigate = vi.fn();
+    render(
+      <VolunteerDeliveries profile={NAMED_VOLUNTEER} onNavigate={onNavigate} />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Account menu" }));
+    await user.click(screen.getByRole("button", { name: "Log Out" }));
+
+    const confirm = screen.getByRole("dialog", {
+      name: "Log out of RePlate?",
+    });
+    expect(signOut).not.toHaveBeenCalled();
+
+    await user.click(
+      within(confirm).getByRole("button", { name: "Confirm Log Out" }),
+    );
+
+    await waitFor(() => expect(onNavigate).toHaveBeenCalledWith("home"));
+    expect(signOut).toHaveBeenCalledTimes(1);
   });
 });

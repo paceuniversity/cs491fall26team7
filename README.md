@@ -50,12 +50,13 @@ Product Owner: Sophia
 
 * [Sprint planning](https://docs.google.com/spreadsheets/d/1QPovsCl21JCPHIKuZv_HY-5-a8emmrtS_d8uP349gWg/edit?gid=1418629343#gid=1418629343)
 * [Scrums](https://docs.google.com/document/d/1qgUslwgReB9b-Znv4yZY_CniqC-FMO8gk8ruUi7Mmtc/edit?usp=sharing)
-* [Sprint demo video]()
-* [Sprint retrospective]()
+* [Sprint demo video](https://drive.google.com/file/d/1LG239b58r6si6DdNU0ASK46CHxenUtQ3/view?usp=sharing)
+* [Sprint retrospective](https://github.com/paceuniversity/cs491fall26team7/blob/main/SPRINT_2_DEMO_RETROSPECTIVE.md)
+
 
 ### Sprint 3
 
-* [Sprint planning](https://docs.google.com/spreadsheets/d/1nRUJCQz22s_J_5XivkosArJft-WdiT6RWV_HCjIOaM4/edit?usp=sharing)
+* [Sprint planning](https://docs.google.com/spreadsheets/d/1QPovsCl21JCPHIKuZv_HY-5-a8emmrtS_d8uP349gWg/edit?gid=2118339936#gid=2118339936)
 * [Scrums](https://docs.google.com/document/d/1sLTxTBsMAMGdedqPdWR1Wp-xo1A_y7UrzWFV3PnYga8/edit?usp=sharing)
 * [Sprint demo video]()
 * [Sprint retrospective]()

@@ -3,8 +3,8 @@ import { collection, getDocs } from "firebase/firestore";
 import { db } from "./firebase";
 import VolunteerApproval from "./pages/VolunteerApproval";
 import ManualEligibilityReview from "./pages/ManualEligibilityReview";
-import "./AdminDashboard.css";
 import AdminReports from "./pages/AdminReports";
+import "./adminDashboard.css";
 
 function AdminDashboard({ setPage }) {
   const [users, setUsers] = useState([]);
