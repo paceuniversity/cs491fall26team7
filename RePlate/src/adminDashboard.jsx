@@ -4,6 +4,7 @@ import { db } from "./firebase";
 import VolunteerApproval from "./pages/VolunteerApproval";
 import ManualEligibilityReview from "./pages/ManualEligibilityReview";
 import "./AdminDashboard.css";
+import AdminReports from "./pages/AdminReports";
 
 function AdminDashboard({ setPage }) {
   const [users, setUsers] = useState([]);
@@ -214,15 +215,7 @@ function AdminDashboard({ setPage }) {
         {activeTab === "eligibility" && <ManualEligibilityReview />}
 
         {/* INCIDENT REPORTS */}
-        {activeTab === "incidents" && (
-          <section className="admin-content-card">
-            <h2>Incident Reports</h2>
-            <p>
-              Incident reporting and investigation will be available after US29
-              and US30 are implemented.
-            </p>
-          </section>
-        )}
+        {activeTab === "incidents" && <AdminReports />}
       </main>
     </div>
   );

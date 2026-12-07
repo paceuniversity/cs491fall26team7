@@ -53,7 +53,16 @@ function Navbar({ page, setPage, profile }) {
           Volunteer Deliveries
         </button>
       )}
-
+      {/* US29: Report Delivery or Food Issues */}
+      {["recipient", "business", "volunteer"].includes(profile?.role) && (
+        <button
+          className={page === "report-issue" ? "active" : ""}
+          onClick={() => setPage("report-issue")}
+        >
+          <i className="bi bi-exclamation-triangle"></i>
+          Report an Issue
+        </button>
+      )}
       {profile?.role === "admin" && (
         <button
           className={page === "admin" ? "active" : ""}
