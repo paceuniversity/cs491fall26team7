@@ -21,6 +21,7 @@ import ForgotPassword from "./pages/ForgotPassword";
 import VolunteerTraining from "./pages/VolunteerTraining";
 import { applyTextSize, loadSavedSize } from "./components/textSize";
 import ReportIssue from "./pages/ReportIssue";
+import RoleRoute from "./components/RoleRoute";
 
 // US12: apply the user's saved text size as soon as the app starts
 applyTextSize(loadSavedSize());
@@ -51,7 +52,7 @@ function App() {
         (profileSnapshot) => {
           setProfile(
             profileSnapshot.exists()
-              ? { uid: currentUser.uid, ...profileSnapshot.data() }
+              ? { ...profileSnapshot.data(), uid: currentUser.uid }
               : null,
           );
         },
@@ -65,60 +66,78 @@ function App() {
     };
   }, []);
 
-  //back Button functionality
   return (
     <div>
-      {page === "home" && <HomePage setPage={setPage} profile={profile} />}
-      {page === "login" && <Login setPage={setPage} />}
-      {page === "register" && <Register setPage={setPage} />}
-      {page === "business-dashboard" && (
-        <BusinessDashboard onNavigate={setPage} />
-      )}
-      {page === "browse" && (
-        <RecipientBrowsePage profile={profile} onNavigate={setPage} />
-      )}
-      {page === "business" && <BusinessRegister setPage={setPage} />}
-      {page === "volunteer" && <VolunteerRegister setPage={setPage} />}
-      {page === "forgot-password" && <ForgotPassword setPage={setPage} />}
-      {page === "eligibility" && (
-        <EligibilityVerification
-          profile={profile}
-          userId={profile?.uid}
-          role={profile?.role}
-          setPage={setPage}
-        />
-      )}
-      {page === "account-settings" && profile && (
-        <AccountSettings profile={profile} setPage={setPage} />
-      )}
+      <RoleRoute profile={profile} page={page} setPage={setPage}>
+        {page === "home" && <HomePage setPage={setPage} profile={profile} />}
 
-      {/* US26: volunteer training, opened from Account Settings */}
-      {page === "volunteer-training" && (
-        <VolunteerTraining
-          profile={profile}
-          onComplete={() =>
-            setProfile((current) => ({ ...current, trainingCompleted: true }))
-          }
-        />
-      )}
+        {page === "login" && <Login setPage={setPage} />}
 
-      {page === "preferences" && (
-        <AccessibilityPreferences userId={profile?.uid} role={profile?.role} />
-      )}
+        {page === "register" && <Register setPage={setPage} />}
 
-      {page === "volunteer-deliveries" && (
-        <VolunteerDeliveries profile={profile} onNavigate={setPage} />
-      )}
+        {page === "business-dashboard" && (
+          <BusinessDashboard onNavigate={setPage} />
+        )}
 
-      {page === "admin" && (
-        <AdminRoute>
-          <AdminDashboard setPage={setPage} />
-        </AdminRoute>
-      )}
-      {/* US29: Report Delivery or Food Issues */}
-      {page === "report-issue" && (
-        <ReportIssue profile={profile} setPage={setPage} />
-      )}
+        {page === "browse" && (
+          <RecipientBrowsePage profile={profile} onNavigate={setPage} />
+        )}
+
+        {page === "business" && <BusinessRegister setPage={setPage} />}
+
+        {page === "volunteer" && <VolunteerRegister setPage={setPage} />}
+
+        {page === "forgot-password" && <ForgotPassword setPage={setPage} />}
+
+        {page === "eligibility" && (
+          <EligibilityVerification
+            profile={profile}
+            userId={profile?.uid}
+            role={profile?.role}
+            setPage={setPage}
+          />
+        )}
+
+        {page === "account-settings" && profile && (
+          <AccountSettings profile={profile} setPage={setPage} />
+        )}
+
+        {/* US26: Volunteer Training */}
+        {page === "volunteer-training" && (
+          <VolunteerTraining
+            profile={profile}
+            onComplete={() =>
+              setProfile((current) => ({
+                ...current,
+                trainingCompleted: true,
+              }))
+            }
+          />
+        )}
+
+        {page === "preferences" && (
+          <AccessibilityPreferences
+            userId={profile?.uid}
+            role={profile?.role}
+          />
+        )}
+
+        {page === "volunteer-deliveries" && (
+          <VolunteerDeliveries profile={profile} onNavigate={setPage} />
+        )}
+
+        {page === "admin" && (
+          <AdminRoute>
+            <AdminDashboard setPage={setPage} />
+          </AdminRoute>
+        )}
+
+        {/* US29: Report Delivery or Food Issues */}
+        {page === "report-issue" && (
+          <ReportIssue profile={profile} setPage={setPage} />
+        )}
+      </RoleRoute>
+
       {/* Navigation Bar */}
       <Navbar page={page} setPage={setPage} profile={profile} />
     </div>

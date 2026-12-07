@@ -1,76 +1,67 @@
 import React from "react";
+import { canAccessPage } from "./domain/Permissions";
 import "./NavBar.css";
+
+// US46: Role-based navigation
+
+const NAV_ITEMS = [
+  {
+    page: "home",
+    label: "Home",
+    icon: "bi-house",
+  },
+  {
+    page: "business-dashboard",
+    label: "Food Listings",
+    icon: "bi-basket",
+  },
+  {
+    page: "browse",
+    label: "Browse Food",
+    icon: "bi-search",
+  },
+  {
+    page: "eligibility",
+    label: "Eligibility Verification",
+    icon: "bi-person-check",
+  },
+  {
+    page: "preferences",
+    label: "Accessibility Preferences",
+    icon: "bi-universal-access",
+  },
+  {
+    page: "volunteer-deliveries",
+    label: "Volunteer Deliveries",
+    icon: "bi-bicycle",
+  },
+  {
+    page: "report-issue",
+    label: "Report an Issue",
+    icon: "bi-exclamation-triangle",
+  },
+  {
+    page: "admin",
+    label: "Admin Dashboard",
+    icon: "bi-shield-lock",
+  },
+];
 
 function Navbar({ page, setPage, profile }) {
   return (
     <nav className="bottom-nav">
-      <button
-        className={page === "home" ? "active" : ""}
-        onClick={() => setPage("home")}
-      >
-        <i className="bi bi-house"></i>
-        Home
-      </button>
-
-      <button
-        className={page === "business-dashboard" ? "active" : ""}
-        onClick={() => setPage("business-dashboard")}
-      >
-        <i className="bi bi-basket"></i>
-        Food Listings
-      </button>
-
-      <button
-        className={page === "browse" ? "active" : ""}
-        onClick={() => setPage("browse")}
-      >
-        <i className="bi bi-search"></i>
-        Browse Food
-      </button>
-
-      <button
-        className={page === "eligibility" ? "active" : ""}
-        onClick={() => setPage("eligibility")}
-      >
-        <i className="bi bi-person-check"></i>
-        Eligibility Verification
-      </button>
-
-      <button
-        className={page === "preferences" ? "active" : ""}
-        onClick={() => setPage("preferences")}
-      >
-        <i className="bi bi-universal-access"></i>
-        Accessibility Preferences
-      </button>
-
-      {profile?.role === "volunteer" && (
-        <button
-          className={page === "volunteer-deliveries" ? "active" : ""}
-          onClick={() => setPage("volunteer-deliveries")}
-        >
-          <i className="bi bi-bicycle"></i>
-          Volunteer Deliveries
-        </button>
-      )}
-      {/* US29: Report Delivery or Food Issues */}
-      {["recipient", "business", "volunteer"].includes(profile?.role) && (
-        <button
-          className={page === "report-issue" ? "active" : ""}
-          onClick={() => setPage("report-issue")}
-        >
-          <i className="bi bi-exclamation-triangle"></i>
-          Report an Issue
-        </button>
-      )}
-      {profile?.role === "admin" && (
-        <button
-          className={page === "admin" ? "active" : ""}
-          onClick={() => setPage("admin")}
-        >
-          <i className="bi bi-shield-lock"></i>
-          Admin Dashboard
-        </button>
+      {NAV_ITEMS.filter((item) => canAccessPage(profile, item.page)).map(
+        (item) => (
+          <button
+            key={item.page}
+            type="button"
+            className={page === item.page ? "active" : ""}
+            onClick={() => setPage(item.page)}
+          >
+            <i className={`bi ${item.icon}`}></i>
+            {item.label}
+          </button>
+        ),
       )}
     </nav>
   );
