@@ -1,6 +1,6 @@
-import {useState, useEffect, useMemo, useRef} from "react";
+import {useState, useEffect, useMemo, useRef, lazy, Suspense} from "react";
 import { auth, db } from "../firebase";
-import {collection,query,where,onSnapshot,doc,getDoc,updateDoc,deleteField,serverTimestamp} from "firebase/firestore";
+import {collection,query,where,onSnapshot,doc,updateDoc,deleteField,serverTimestamp} from "firebase/firestore";
 import {onAuthStateChanged } from "firebase/auth";
 import { describeAllergens } from "../services/foodSafety";
 import {
@@ -10,10 +10,45 @@ import {
     filterListings,
 } from "../domain/listingFilters";
 import { PHASES, getListingPhase } from "../domain/listingLifecycle";
+import {
+    REQUEST_METHOD,
+    REQUEST_STATUS,
+    canRequestFood,
+    canRequestFreeDelivery,
+    deliveryUnavailableReason,
+    recipientCanCancel,
+    requestStatusLabel,
+    validateRequestQuantity,
+} from "../domain/requests";
+import {
+    cancelRequest,
+    createFoodRequest,
+    subscribeRecipientRequests,
+} from "../services/requestService";
 import CountdownBadge from "../components/CountdownBadge";
 import RePlateLogo from "../components/RePlateLogo";
 import AccountMenu from "../components/AccountMenu";
 import "./RecipientBrowsePage.css"; 
+
+// Leaflet only loads when a tracked delivery actually has both pins, so the map
+// bundle never reaches users whose requests are pickup-only or unpinned.
+const DeliveryRouteMap = lazy(() =>
+    import("../components/DeliveryRouteMap.jsx"),
+);
+
+function hasRouteCoordinates(request) {
+    const pickup = request?.pickupLocation;
+    const dropoff = request?.deliveryLocation;
+
+    return Boolean(
+        pickup &&
+            Number.isFinite(pickup.latitude) &&
+            Number.isFinite(pickup.longitude) &&
+            dropoff &&
+            Number.isFinite(dropoff.latitude) &&
+            Number.isFinite(dropoff.longitude),
+    );
+}
 
 function formatPickupTime(dataTime) {
     if(!dataTime) return "Not specified";
@@ -36,6 +71,56 @@ function formatPreparedDate(dateString) {
         day: "numeric",
         year: "numeric"
     });
+}
+
+function requestStatusVariant(status) {
+    if (
+        status === REQUEST_STATUS.PENDING ||
+        status === REQUEST_STATUS.PREPARING ||
+        status === REQUEST_STATUS.AWAITING_VOLUNTEER
+    ) {
+        return "pending";
+    }
+    if (
+        status === REQUEST_STATUS.ACCEPTED ||
+        status === REQUEST_STATUS.READY ||
+        status === REQUEST_STATUS.VOLUNTEER_ASSIGNED
+    ) {
+        return "progress";
+    }
+    if (status === REQUEST_STATUS.PICKED_UP) return "ok";
+    if (
+        status === REQUEST_STATUS.DELIVERED ||
+        status === REQUEST_STATUS.COMPLETED
+    ) {
+        return "done";
+    }
+    return "muted";
+}
+
+function formatRequestDate(value) {
+    if (!value) return "Not recorded";
+    const date =
+        typeof value.toDate === "function" ? value.toDate() : new Date(value);
+    if (Number.isNaN(date.getTime())) return "Not recorded";
+
+    return date.toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+    });
+}
+
+const PERMISSION_ERROR_COPY =
+    "We couldn't send your request because the app isn't allowed to save it yet. Please try again later or contact support.";
+
+const REQUEST_GATE_NOTE =
+    "Eligibility must be verified to request food. Check your eligibility.";
+
+function isPermissionError(error) {
+    if (!error) return false;
+    if (error.code === "permission-denied") return true;
+    const message = typeof error.message === "string" ? error.message : "";
+    return message.toLowerCase().includes("insufficient permissions");
 }
 
 function prefersReducedMotion() {
@@ -68,10 +153,10 @@ function eligibilityStatusOf(profile) {
 
 function deliveryEligibilityNote(status) {
     if (status === "verified") {
-        return "Free delivery will open for verified recipients like you once it launches.";
+        return "Your eligibility is verified, so you can choose free delivery in the request dialog.";
     }
     if (status === "pending-review") {
-        return "Your eligibility is still under review, so delivery cannot be enabled yet.";
+        return "Your eligibility is still under review, so free delivery is unavailable for now.";
     }
     return "Check your eligibility to see whether free delivery becomes available.";
 }
@@ -99,7 +184,7 @@ function useNow(intervalMs = 30000) {
     return now;
 }
 
-export default function RecipientBrowsePage({profile, onNavigate = () => {}}) {
+export default function RecipientBrowsePage({profile, onNavigate}) {
     const [deliveryMode, setDeliveryMode] = useState("pickup");
     const [location, setLocation] = useState("");
     const [locationPrimary, setLocationPrimary] = useState("");
@@ -115,14 +200,25 @@ export default function RecipientBrowsePage({profile, onNavigate = () => {}}) {
     const [apartment, setApartment] = useState("");
     const [hasLoaded, setHasLoaded] = useState(false);
     const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
+    const [requestQuantity, setRequestQuantity] = useState(1);
+    const [requestError, setRequestError] = useState("");
+    const [isSubmittingRequest, setIsSubmittingRequest] = useState(false);
+    const [flash, setFlash] = useState("");
+    const [requests, setRequests] = useState([]);
+    const [requestsLoaded, setRequestsLoaded] = useState(false);
+    const [requestsError, setRequestsError] = useState("");
+    const [cancellingId, setCancellingId] = useState("");
+    const [cancelError, setCancelError] = useState("");
     const [pickupDate, setPickupDate] = useState(DEFAULT_FILTERS.pickupDate);
     const [availability, setAvailability] = useState(DEFAULT_FILTERS.availability);
+    const [accountDocument, setAccountDocument] = useState(null);
 
     const resultsRef = useRef(null);
     const filterRowRef = useRef(null);
     const requestDialogRef = useRef(null);
     const requestTriggerRef = useRef(null);
     const locationAreaRef = useRef(null);
+    const locationSearchRef = useRef(null);
 
     const now = useNow();
 
@@ -137,19 +233,34 @@ export default function RecipientBrowsePage({profile, onNavigate = () => {}}) {
             ? selectedListing
             : null;
 
+    // The account document is live: an admin approving eligibility (or a new
+    // saved address) updates this page without a re-login.
     useEffect(() => {
-        const loadLocation = async () => {
-            if (!profile?.uid) return;
+        if (!profile?.uid) return undefined;
 
-            try {
-                const userDoc = await getDoc(doc(db, "users", profile.uid));
-    
+        return onSnapshot(
+            doc(db, "users", profile.uid),
+            (userDoc) => {
+                if (!userDoc.exists()) {
+                    setAccountDocument(null);
+                    return;
+                }
 
-            if (userDoc.exists() && userDoc.data().location) {
-                const savedLocation = userDoc.data().location;
+                const account = userDoc.data() ?? {};
+                setAccountDocument(account);
+
+                const savedLocation = account.location;
+                if (
+                    !savedLocation ||
+                    typeof savedLocation.formattedAddress !== "string"
+                ) {
+                    return;
+                }
 
                 setLocation(savedLocation.formattedAddress);
-                const parts = savedLocation.formattedAddress.split(",").map(part => part.trim());
+                const parts = savedLocation.formattedAddress
+                    .split(",")
+                    .map((part) => part.trim());
 
                 setLocationPrimary(parts[0] || "");
                 setLocationSecondary(parts.slice(1, 3).join(", "));
@@ -158,18 +269,28 @@ export default function RecipientBrowsePage({profile, onNavigate = () => {}}) {
 
                 setSelectedPlace({
                     formattedAddress: savedLocation.formattedAddress,
+                    street: savedLocation.street || "",
+                    city: savedLocation.city || "",
+                    state: savedLocation.state || "",
+                    zip: savedLocation.zip || "",
+                    area: savedLocation.area || "",
                     latitude: savedLocation.latitude,
-                    longitude: savedLocation.longitude 
+                    longitude: savedLocation.longitude,
                 });
-            }
-        } catch (error) {
-            console.error("Error loading saved location:", error);
-        }
-    };
+            },
+            (error) => {
+                console.error("Error loading saved account:", error);
+            },
+        );
+    }, [profile?.uid]);
 
-    loadLocation();
-}, [profile?.uid]);
-    
+    // Live account data wins over the profile prop so eligibility and saved
+    // addresses track Firestore, with the prop as the fallback.
+    const accountSource = accountDocument
+        ? {...profile, ...accountDocument}
+        : profile;
+    const canRequestFoodNow = canRequestFood(accountSource);
+
 const handleConfirmLocation = async () => {
     if (!selectedPlace || !profile?.uid) return;
 
@@ -178,12 +299,24 @@ const handleConfirmLocation = async () => {
         : selectedPlace.formattedAddress;
 
     try {
+        const savedArea =
+            typeof selectedPlace.zip === "string" && selectedPlace.zip.trim()
+                ? selectedPlace.zip.trim()
+                : typeof selectedPlace.city === "string" && selectedPlace.city.trim()
+                    ? selectedPlace.city.trim()
+                    : "";
+
         await updateDoc(doc(db, "users", profile.uid), {
             location: {
                 formattedAddress: selectedPlace.formattedAddress,
                 apartment: apartment.trim(),
                 latitude: selectedPlace.latitude,
-                longitude: selectedPlace.longitude
+                longitude: selectedPlace.longitude,
+                street: selectedPlace.street || "",
+                city: selectedPlace.city || "",
+                state: selectedPlace.state || "",
+                zip: selectedPlace.zip || "",
+                area: savedArea
             },
             locationUpdatedAt: serverTimestamp()
         });
@@ -289,6 +422,30 @@ useEffect(() => {
     };
 }, [showLocationInput]);
 
+// My requests: live tracker for the signed-in recipient. Everything is set from
+// the subscription callback, never synchronously in the effect body.
+useEffect(() => {
+    if (!profile?.uid) return undefined;
+
+    const unsubscribe = subscribeRecipientRequests(
+        profile.uid,
+        (nextRequests) => {
+            setRequests(nextRequests);
+            setRequestsLoaded(true);
+            setRequestsError("");
+        },
+        (error) => {
+            console.error("Error loading requests:", error);
+            setRequestsError("Your requests could not be loaded right now.");
+            setRequestsLoaded(true);
+        },
+    );
+
+    return () => {
+        if (typeof unsubscribe === "function") unsubscribe();
+    };
+}, [profile?.uid]);
+
 // Request window: Escape closes it and the page scroll is locked while open.
 useEffect(() => {
     if (!visibleSelectedListing) return undefined;
@@ -345,6 +502,141 @@ useEffect(() => {
         trigger?.focus({ preventScroll: true });
     };
 }, [visibleSelectedListing]);
+
+// Request dialog + tracker derived values.
+const availableQuantity = Math.max(0, Number(selectedListing?.quantity) || 0);
+const requestQuantityCheck = validateRequestQuantity(
+    requestQuantity,
+    availableQuantity,
+);
+const savedDeliveryAddress =
+    typeof accountSource?.location?.formattedAddress === "string"
+        ? accountSource.location.formattedAddress.trim()
+        : "";
+const savedDeliveryApartment =
+    typeof accountSource?.location?.apartment === "string"
+        ? accountSource.location.apartment.trim()
+        : "";
+const deliveryAllowed =
+    canRequestFreeDelivery(accountSource) && Boolean(savedDeliveryAddress);
+const savedDeliveryArea =
+    typeof accountSource?.location?.area === "string"
+        ? accountSource.location.area.trim()
+        : "";
+const savedDeliveryCoordinates =
+    Number.isFinite(accountSource?.location?.latitude) &&
+    Number.isFinite(accountSource?.location?.longitude)
+        ? {
+              latitude: accountSource.location.latitude,
+              longitude: accountSource.location.longitude,
+          }
+        : null;
+const deliveryMatchNote =
+    deliveryAllowed && !savedDeliveryCoordinates
+        ? "Add an exact address so we can match a volunteer."
+        : "";
+const deliveryNote = deliveryAllowed
+    ? "Free delivery is available to verified eligible recipients."
+    : !canRequestFreeDelivery(accountSource)
+        ? deliveryUnavailableReason(accountSource)
+        : "Add an address to use free delivery.";
+const requestMethodAllowed =
+    requestMethod !== REQUEST_METHOD.DELIVERY || deliveryAllowed;
+const canConfirmRequest =
+    Boolean(selectedListing) &&
+    canRequestFoodNow &&
+    requestQuantityCheck.valid &&
+    requestMethodAllowed &&
+    !isSubmittingRequest;
+const requestsReady = requestsLoaded || !profile?.uid;
+
+function clampRequestQuantity(value) {
+    const numeric = Number(value);
+    const safe = Number.isFinite(numeric) ? Math.round(numeric) : 1;
+    return Math.min(Math.max(safe, 1), Math.max(availableQuantity, 1));
+}
+
+function stepRequestQuantity(delta) {
+    setRequestQuantity((current) => clampRequestQuantity(Number(current) + delta));
+}
+
+function handleQuantityChange(event) {
+    const { value } = event.target;
+    setRequestQuantity(value === "" ? "" : value);
+}
+
+function handleUpdateDeliveryAddress() {
+    setSelectedListing(null);
+    setShowLocationInput(true);
+    window.setTimeout(() => locationSearchRef.current?.focus(), 0);
+}
+
+async function handleConfirmRequest() {
+    if (!canConfirmRequest) return;
+
+    // Structured address on delivery so the request carries the area and the
+    // pin; the plain string stays the fallback for older saved addresses.
+    const deliveryAddressForRequest =
+        requestMethod === REQUEST_METHOD.DELIVERY
+            ? {
+                  formattedAddress: savedDeliveryAddress,
+                  apartment: savedDeliveryApartment,
+                  area: savedDeliveryArea,
+                  ...(savedDeliveryCoordinates
+                      ? { location: savedDeliveryCoordinates }
+                      : {}),
+              }
+            : savedDeliveryAddress;
+
+    setIsSubmittingRequest(true);
+    setRequestError("");
+
+    try {
+        await createFoodRequest(
+            {
+                profile,
+                listing: selectedListing,
+                quantity: Number(requestQuantity),
+                method: requestMethod,
+                deliveryAddress: deliveryAddressForRequest,
+            },
+            { now },
+        );
+        setFlash(
+            `Request sent to ${selectedListing.businessName || "the business"}. Track it under My requests.`,
+        );
+        setSelectedListing(null);
+        setRequestQuantity(1);
+        setRequestMethod(REQUEST_METHOD.PICKUP);
+        setRequestError("");
+    } catch (error) {
+        setRequestError(
+            isPermissionError(error)
+                ? PERMISSION_ERROR_COPY
+                : error?.message ||
+                      "Your request could not be sent. Please try again.",
+        );
+    } finally {
+        setIsSubmittingRequest(false);
+    }
+}
+
+async function handleCancelRequest(request) {
+    if (!request?.id || !profile?.uid || cancellingId) return;
+
+    setCancellingId(request.id);
+    setCancelError("");
+
+    try {
+        await cancelRequest(request.id, profile.uid);
+    } catch (error) {
+        setCancelError(
+            error?.message || "That request could not be cancelled.",
+        );
+    } finally {
+        setCancellingId("");
+    }
+}
 
 const filteredListings = useMemo(
     () =>
@@ -471,13 +763,14 @@ function handleSearchSubmit(event) {
                             <h3>{deliveryMode === "delivery" ? "Set Your Delivery Address" : "Set Your Pickup Location"}</h3>
                             <p>
                                 {deliveryMode === "delivery"
-                                    ? "This single saved address is used for delivery when free delivery becomes available."
+                                    ? "This single saved address is used for free delivery requests."
                                     : "Enter your address to find food donations near you"}
                             </p>
 
                             <div className="address-search">
                                 <i className="bi bi-search" aria-hidden="true"></i>
                                 <input
+                                    ref={locationSearchRef}
                                     type="text"
                                     placeholder="Search for an address"
                                     aria-label="Search for your address"
@@ -525,7 +818,9 @@ function handleSearchSubmit(event) {
                                                 `${properties.housenumber} ${properties.street}` :
                                                 properties.name || properties.housenumber || properties.street || "";
 
+                                                const city = properties.city || properties.district || properties.suburb || properties.county || "";
                                                 const area = properties.district || properties.suburb || properties.city || properties.county || "";
+                                                const zip = properties.postcode || "";
 
                                                 setLocationPrimary(street || area);
 
@@ -536,6 +831,11 @@ function handleSearchSubmit(event) {
                                                 
                                                 setSelectedPlace ({
                                                     formattedAddress: fullAddress,
+                                                    street,
+                                                    city,
+                                                    state: properties.state || "",
+                                                    zip,
+                                                    area: zip || city || "",
                                                     latitude: place.geometry.coordinates[1],
                                                     longitude: place.geometry.coordinates[0]
                                                 });
@@ -660,10 +960,18 @@ function handleSearchSubmit(event) {
                 <div className="recipient-mode-note" role="status" aria-live="polite">
                     <i className="bi bi-truck" aria-hidden="true"></i>
                     <p>
-                        Free delivery isn't live yet, so requests are pickup-only for now.{" "}
-                        {deliveryEligibilityNote(eligibilityStatusOf(profile))}
+                        Free delivery is available to verified recipients with a saved
+                        address. Every request is reviewed by the business.{" "}
+                        {deliveryEligibilityNote(eligibilityStatusOf(accountSource))}
                     </p>
                 </div>
+            )}
+
+            {flash && (
+                <p className="recipient-flash" role="status">
+                    <i className="bi bi-check-circle" aria-hidden="true"></i>
+                    {flash}
+                </p>
             )}
 
             <section className="recipient-hero" aria-labelledby="recipient-hero-title">
@@ -699,6 +1007,20 @@ function handleSearchSubmit(event) {
                     className="recipient-results"
                     ref={resultsRef}
                     tabIndex={-1}>
+                    {!canRequestFoodNow && (
+                        <p className="recipient-request-gate" id="recipient-request-gate">
+                            <i className="bi bi-shield-exclamation" aria-hidden="true"></i>
+                            <span>{REQUEST_GATE_NOTE}</span>
+                            {typeof onNavigate === "function" && (
+                                <button
+                                    type="button"
+                                    className="recipient-request-gate-link"
+                                    onClick={() => onNavigate("eligibility")}>
+                                    Go to eligibility
+                                </button>
+                            )}
+                        </p>
+                    )}
                     {!hasLoaded ? (
                         <>
                             <p className="recipient-status" role="status" aria-live="polite">
@@ -814,10 +1136,17 @@ function handleSearchSubmit(event) {
                                         <button
                                             type="button"
                                             className="request-food-button"
+                                            disabled={!canRequestFoodNow}
+                                            title={canRequestFoodNow ? undefined : REQUEST_GATE_NOTE}
+                                            aria-describedby={
+                                                canRequestFoodNow ? undefined : "recipient-request-gate"
+                                            }
                                             onClick={(event) => {
                                                 requestTriggerRef.current = event.currentTarget;
                                                 setSelectedListing(listing);
-                                                setRequestMethod("pickup");
+                                                setRequestMethod(REQUEST_METHOD.PICKUP);
+                                                setRequestQuantity(1);
+                                                setRequestError("");
                                             }}>Request Food
                                         </button>
                                     </div>
@@ -827,6 +1156,110 @@ function handleSearchSubmit(event) {
                     )}
                 </div>
                     </section>
+
+                    <section className="recipient-requests" aria-labelledby="recipient-requests-title">
+                        <div className="recipient-section-head">
+                            <h2 id="recipient-requests-title">My requests</h2>
+                            <span
+                                className="recipient-count-pill"
+                                aria-label={`${requests.length} requests`}>
+                                {requests.length}
+                            </span>
+                        </div>
+
+                        {requestsError && (
+                            <p className="recipient-flash recipient-flash--error" role="alert">
+                                {requestsError}
+                            </p>
+                        )}
+
+                        {!requestsReady ? (
+                            <p className="recipient-requests-status">
+                                Loading your requests...
+                            </p>
+                        ) : requests.length === 0 ? (
+                            <div className="recipient-empty">
+                                <i className="bi bi-bag" aria-hidden="true"></i>
+                                <h3>No requests yet</h3>
+                                <p>Request food from a listing above.</p>
+                            </div>
+                        ) : (
+                            <ul className="recipient-requests-grid">
+                                {requests.map((request) => (
+                                    <li className="recipient-request-card" key={request.id}>
+                                        <div className="recipient-request-head">
+                                            <h3>{request.foodName || "Food request"}</h3>
+                                            <span
+                                                className={`recipient-status-pill recipient-status-pill--${requestStatusVariant(request.status)}`}>
+                                                {requestStatusLabel(request.status)}
+                                            </span>
+                                        </div>
+
+                                        <p className="recipient-request-meta">
+                                            {request.businessName || "Local business"} · {request.quantity}{" "}
+                                            {request.quantity === 1 ? "serving" : "servings"} ·{" "}
+                                            {request.method === REQUEST_METHOD.DELIVERY
+                                                ? "Free delivery"
+                                                : "Pickup"}
+                                        </p>
+                                        <p className="recipient-request-meta">
+                                            Requested {formatRequestDate(request.createdAt)}
+                                        </p>
+                                        <p className="recipient-request-meta">
+                                            Pickup {formatPickupTime(request.pickupStartTime)}
+                                        </p>
+
+                                        {request.method === REQUEST_METHOD.DELIVERY &&
+                                            (request.volunteerName || request.volunteerId) && (
+                                                <p className="recipient-request-meta recipient-request-volunteer">
+                                                    <i className="bi bi-bicycle" aria-hidden="true"></i>
+                                                    {request.volunteerName
+                                                        ? `Volunteer: ${request.volunteerName}`
+                                                        : "Volunteer assigned"}
+                                                </p>
+                                            )}
+
+                                        {request.method === REQUEST_METHOD.DELIVERY &&
+                                            (hasRouteCoordinates(request) ? (
+                                                <div className="recipient-request-map">
+                                                    <Suspense fallback={null}>
+                                                        <DeliveryRouteMap
+                                                            pickup={request.pickupLocation}
+                                                            dropoff={request.deliveryLocation}
+                                                            title={`Delivery route for ${request.foodName || "this request"}`}
+                                                            variant="navigation"
+                                                        />
+                                                    </Suspense>
+                                                </div>
+                                            ) : (
+                                                <p className="recipient-request-meta recipient-request-map-hint">
+                                                    <i className="bi bi-map" aria-hidden="true"></i>
+                                                    Route available once a volunteer accepts
+                                                </p>
+                                            ))}
+
+                                        {recipientCanCancel(request.status) && (
+                                            <button
+                                                type="button"
+                                                className="recipient-request-cancel"
+                                                onClick={() => handleCancelRequest(request)}
+                                                disabled={cancellingId === request.id}>
+                                                {cancellingId === request.id
+                                                    ? "Cancelling..."
+                                                    : "Cancel request"}
+                                            </button>
+                                        )}
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+
+                        {cancelError && (
+                            <p className="recipient-flash recipient-flash--error" role="alert">
+                                {cancelError}
+                            </p>
+                        )}
+                    </section>
                 </div>
             </div>
 
@@ -834,7 +1267,7 @@ function handleSearchSubmit(event) {
             {isAccountMenuOpen && (
                 <AccountMenu
                     user={auth.currentUser}
-                    profile={profile}
+                    profile={accountSource}
                     role="recipient"
                     onClose={() => setIsAccountMenuOpen(false)}
                     onNavigate={onNavigate}
@@ -894,33 +1327,110 @@ function handleSearchSubmit(event) {
                             )}
                         </div>
 
+                        <div className="request-quantity">
+                            <label htmlFor="request-quantity-input">Quantity</label>
+                            <div className="request-quantity-controls">
+                                <button
+                                    type="button"
+                                    className="request-quantity-step"
+                                    aria-label="Decrease quantity"
+                                    onClick={() => stepRequestQuantity(-1)}
+                                    disabled={Number(requestQuantity) <= 1}>−
+                                </button>
+                                <input
+                                    id="request-quantity-input"
+                                    type="number"
+                                    inputMode="numeric"
+                                    min="1"
+                                    max={Math.max(availableQuantity, 1)}
+                                    step="1"
+                                    value={requestQuantity}
+                                    onChange={handleQuantityChange}
+                                    aria-describedby="request-quantity-help"
+                                    aria-invalid={!requestQuantityCheck.valid}/>
+                                <button
+                                    type="button"
+                                    className="request-quantity-step"
+                                    aria-label="Increase quantity"
+                                    onClick={() => stepRequestQuantity(1)}
+                                    disabled={Number(requestQuantity) >= availableQuantity}>+
+                                </button>
+                            </div>
+                            <p id="request-quantity-help" className="request-quantity-available">
+                                {availableQuantity} available
+                            </p>
+                            {!requestQuantityCheck.valid && (
+                                <p className="request-quantity-error" role="alert">
+                                    {requestQuantityCheck.message}
+                                </p>
+                            )}
+                        </div>
+
                         <div className="request-method-options">
                             <button
                                 type="button"
                                 className={requestMethod === "pickup" ? "selected" : ""}
                                 aria-pressed={requestMethod === "pickup"}
-                                onClick={() => setRequestMethod("pickup")}>Pickup
+                                onClick={() => setRequestMethod(REQUEST_METHOD.PICKUP)}>Pickup
                             </button>
 
                             <button
                                 type="button"
-                                disabled
-                                title="Delivery eligibility needs to be verified">Free Delivery
+                                className={requestMethod === "delivery" ? "selected" : ""}
+                                aria-pressed={requestMethod === "delivery"}
+                                disabled={!deliveryAllowed}
+                                title={deliveryAllowed ? undefined : deliveryNote}
+                                onClick={() => setRequestMethod(REQUEST_METHOD.DELIVERY)}>Free Delivery
                             </button>
                         </div>
 
-                        <p className="delivery-note">Free delivery is available to eligible verified recipients.</p>
+                        <p className="delivery-note">{deliveryNote}</p>
+
+                        {requestMethod === REQUEST_METHOD.DELIVERY && deliveryMatchNote && (
+                            <p className="delivery-match-note" role="status">
+                                <i className="bi bi-exclamation-circle" aria-hidden="true"></i>
+                                {deliveryMatchNote}
+                            </p>
+                        )}
+
+                        {requestMethod === REQUEST_METHOD.DELIVERY && deliveryAllowed && (
+                            <div className="request-delivery-address">
+                                <p className="request-delivery-address-label">Deliver to</p>
+                                <p className="request-delivery-address-value">
+                                    {savedDeliveryAddress}
+                                    {savedDeliveryApartment ? `, ${savedDeliveryApartment}` : ""}
+                                </p>
+                                <button
+                                    type="button"
+                                    className="request-delivery-address-edit"
+                                    onClick={handleUpdateDeliveryAddress}>Update address
+                                </button>
+                            </div>
+                        )}
 
                         <div className="request-window-footer">
+                            <div className="request-price-row">
+                                <span>Price</span>
+                                <span>$0.00</span>
+                            </div>
                             <div className="request-total">
                                 <span>Total</span>
                                 <strong>FREE</strong>
                             </div>
 
+                            {requestError && (
+                                <p className="request-error" role="alert">
+                                    {requestError}
+                                </p>
+                            )}
+
                             <button
                                 type="button"
                                 className="confirm-request-button"
-                                disabled>Confirm Food Request
+                                onClick={handleConfirmRequest}
+                                disabled={!canConfirmRequest}
+                                title={canRequestFoodNow ? undefined : REQUEST_GATE_NOTE}>
+                                {isSubmittingRequest ? "Sending request…" : "Confirm Food Request"}
                             </button>
 
                             <p className="request-cancel-note">You can cancel an eligible request later.</p>

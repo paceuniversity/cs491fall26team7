@@ -21,6 +21,19 @@ import { signOut } from "firebase/auth";
 import { auth } from "../firebase";
 import { updateAccountProfile } from "../services/accountService";
 import {
+  advanceBusinessStatus,
+  completePickupRequest,
+  respondToRequest,
+  subscribeBusinessRequests,
+} from "../services/requestService";
+
+vi.mock("../services/requestService", () => ({
+  advanceBusinessStatus: vi.fn(),
+  completePickupRequest: vi.fn(),
+  respondToRequest: vi.fn(),
+  subscribeBusinessRequests: vi.fn(),
+}));
+import {
   saveBusinessLocation,
   relistListing,
   updateListingsPickupSnapshot,
@@ -135,6 +148,7 @@ function locationCard() {
 
 let listingsListener = null;
 let profileListener = null;
+let requestsListener = null;
 let initialProfile = null;
 
 async function saveEditedListing(user, updatedName) {
@@ -163,6 +177,30 @@ function emitProfile(profile) {
   });
 }
 
+function emitRequests(rows) {
+  act(() => {
+    requestsListener?.(rows);
+  });
+}
+
+function requestFixture(overrides = {}) {
+  return {
+    id: "request-1",
+    businessId: "business-1",
+    recipientId: "recipient-1",
+    recipientName: "Maya Chen",
+    foodName: "Requested soup",
+    quantity: 2,
+    method: "pickup",
+    status: "pending",
+    pickupStartTime: "2026-12-07T17:00",
+    pickupEndTime: "2026-12-07T19:00",
+    pickupAddress: "12 Main St",
+    createdAt: "2026-12-07T12:00",
+    ...overrides,
+  };
+}
+
 function lastMapProps() {
   const calls = deliveryRouteMapMock.mock.calls;
   return calls.length ? calls[calls.length - 1][0] : null;
@@ -171,6 +209,16 @@ function lastMapProps() {
 beforeEach(() => {
   listingsListener = null;
   profileListener = null;
+  requestsListener = null;
+  subscribeBusinessRequests.mockImplementation((_businessId, onNext) => {
+    requestsListener = onNext;
+    return () => {
+      requestsListener = null;
+    };
+  });
+  respondToRequest.mockResolvedValue({});
+  advanceBusinessStatus.mockResolvedValue({});
+  completePickupRequest.mockResolvedValue({});
   serverTimestamp.mockReturnValue("timestamp");
   addDoc.mockResolvedValue({ id: "new-listing" });
   updateDoc.mockResolvedValue({});
@@ -827,7 +875,9 @@ describe("BusinessDashboard listing tabs", () => {
       "aria-labelledby",
       "business-listing-tab-expired",
     );
-    expect(document.querySelector(".business-count-pill")).toHaveTextContent(
+    expect(
+      document.querySelector(".business-listings .business-count-pill"),
+    ).toHaveTextContent(
       "1",
     );
   });
@@ -910,7 +960,9 @@ describe("BusinessDashboard listing tabs", () => {
     fireEvent.click(listingTab("Expired"));
 
     expect(screen.getByText("Soon soup")).toBeInTheDocument();
-    expect(document.querySelector(".business-count-pill")).toHaveTextContent(
+    expect(
+      document.querySelector(".business-listings .business-count-pill"),
+    ).toHaveTextContent(
       "1",
     );
   });
@@ -1767,5 +1819,293 @@ describe("BusinessDashboard account menu", () => {
 
     expect(onNavigate).toHaveBeenCalledWith("login");
     expect(signOut).not.toHaveBeenCalled();
+  });
+});
+
+describe("BusinessDashboard incoming requests", () => {
+  afterEach(() => {
+    auth.currentUser = { uid: "business-1", email: "owner@greenleaf.test" };
+  });
+
+  async function renderWithListings() {
+    render(<BusinessDashboard />);
+    await screen.findByText("Prepared sandwiches");
+  }
+
+  function requestCard(foodName) {
+    return screen.getByText(foodName).closest(".business-request-card");
+  }
+
+  it("subscribes for the signed-in business only", async () => {
+    auth.currentUser = null;
+    render(<BusinessDashboard />);
+    expect(subscribeBusinessRequests).not.toHaveBeenCalled();
+
+    auth.currentUser = { uid: "business-1", email: "owner@greenleaf.test" };
+    cleanup();
+    await renderWithListings();
+
+    expect(subscribeBusinessRequests).toHaveBeenCalledTimes(1);
+    expect(subscribeBusinessRequests).toHaveBeenCalledWith(
+      "business-1",
+      expect.any(Function),
+      expect.any(Function),
+    );
+  });
+
+  it("shows loading, then the empty state", async () => {
+    await renderWithListings();
+
+    expect(screen.getByText("Loading incoming requests...")).toBeInTheDocument();
+
+    emitRequests([]);
+
+    expect(screen.getByText("No requests yet")).toBeInTheDocument();
+    expect(
+      screen.getByText("When a recipient requests your food it shows up here."),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("0 active requests")).toHaveTextContent("0");
+  });
+
+  it("ignores requests belonging to another business", async () => {
+    await renderWithListings();
+
+    emitRequests([
+      requestFixture({ id: "request-1", foodName: "Requested soup" }),
+      requestFixture({
+        id: "request-2",
+        businessId: "business-2",
+        foodName: "Foreign pie",
+      }),
+    ]);
+
+    expect(screen.getByText("Requested soup")).toBeInTheDocument();
+    expect(screen.queryByText("Foreign pie")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("1 active requests")).toHaveTextContent("1");
+  });
+
+  it("accepts and declines pending requests", async () => {
+    const user = userEvent.setup();
+    await renderWithListings();
+
+    emitRequests([
+      requestFixture({ id: "request-1", foodName: "Requested soup" }),
+      requestFixture({ id: "request-2", foodName: "Second soup" }),
+    ]);
+
+    await user.click(
+      within(requestCard("Requested soup")).getByRole("button", {
+        name: "Accept",
+      }),
+    );
+    await waitFor(() =>
+      expect(respondToRequest).toHaveBeenCalledWith(
+        "request-1",
+        "business-1",
+        "accepted",
+      ),
+    );
+    expect(screen.getByText("Request accepted.")).toBeInTheDocument();
+
+    await user.click(
+      within(requestCard("Second soup")).getByRole("button", {
+        name: "Decline",
+      }),
+    );
+    await waitFor(() =>
+      expect(respondToRequest).toHaveBeenCalledWith(
+        "request-2",
+        "business-1",
+        "declined",
+      ),
+    );
+    expect(screen.getByText("Request declined.")).toBeInTheDocument();
+  });
+
+  it("advances an accepted request to preparing and ready", async () => {
+    const user = userEvent.setup();
+    await renderWithListings();
+
+    emitRequests([
+      requestFixture({ id: "request-1", status: "accepted" }),
+    ]);
+
+    await user.click(
+      within(requestCard("Requested soup")).getByRole("button", {
+        name: "Mark preparing",
+      }),
+    );
+    await waitFor(() =>
+      expect(advanceBusinessStatus).toHaveBeenCalledWith(
+        "request-1",
+        "business-1",
+        "preparing",
+      ),
+    );
+
+    emitRequests([requestFixture({ id: "request-1", status: "preparing" })]);
+
+    await user.click(
+      within(requestCard("Requested soup")).getByRole("button", {
+        name: "Mark ready",
+      }),
+    );
+    await waitFor(() =>
+      expect(advanceBusinessStatus).toHaveBeenCalledWith(
+        "request-1",
+        "business-1",
+        "ready",
+      ),
+    );
+    expect(advanceBusinessStatus).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows awaiting volunteer for a delivery request with no actions", async () => {
+    await renderWithListings();
+
+    emitRequests([
+      requestFixture({
+        id: "request-1",
+        method: "delivery",
+        status: "awaiting_volunteer",
+        deliveryAddress: "5 Pine St",
+      }),
+    ]);
+
+    const card = requestCard("Requested soup");
+
+    expect(within(card).getByText("Awaiting volunteer")).toBeInTheDocument();
+    expect(within(card).getByText("Free delivery")).toBeInTheDocument();
+    expect(within(card).getByText("5 Pine St")).toBeInTheDocument();
+    expect(within(card).queryAllByRole("button")).toHaveLength(0);
+  });
+
+  it("shows the assigned volunteer and flags an incomplete delivery location", async () => {
+    await renderWithListings();
+
+    emitRequests([
+      requestFixture({
+        id: "request-1",
+        method: "delivery",
+        status: "volunteer_assigned",
+        deliveryAddress: "5 Pine St",
+        deliveryArea: "11211",
+        volunteerId: "volunteer-1",
+        volunteerName: "Maya Chen",
+      }),
+      requestFixture({
+        id: "request-2",
+        foodName: "Second soup",
+        method: "delivery",
+        status: "awaiting_volunteer",
+        deliveryAddress: "5 Pine St",
+      }),
+    ]);
+
+    const assigned = requestCard("Requested soup");
+    expect(
+      assigned.querySelector(".business-request-volunteer"),
+    ).toHaveTextContent("Volunteer: Maya Chen");
+    expect(
+      within(assigned).queryByText(/Location incomplete/),
+    ).not.toBeInTheDocument();
+
+    const waiting = requestCard("Second soup");
+    expect(
+      within(waiting).getByText("Waiting for a volunteer"),
+    ).toBeInTheDocument();
+    expect(
+      within(waiting).getByText(
+        "Location incomplete: volunteers may not see this delivery",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("shows a volunteer line without a name when only the id is stored", async () => {
+    await renderWithListings();
+
+    emitRequests([
+      requestFixture({
+        id: "request-1",
+        method: "delivery",
+        status: "volunteer_assigned",
+        deliveryAddress: "5 Pine St",
+        deliveryArea: "11211",
+        volunteerId: "volunteer-2",
+      }),
+    ]);
+
+    expect(
+      requestCard("Requested soup").querySelector(".business-request-volunteer"),
+    ).toHaveTextContent("Volunteer assigned");
+  });
+
+  it("completes a ready pickup request", async () => {
+    const user = userEvent.setup();
+    await renderWithListings();
+
+    emitRequests([requestFixture({ id: "request-1", status: "ready" })]);
+
+    await user.click(
+      within(requestCard("Requested soup")).getByRole("button", {
+        name: "Mark completed",
+      }),
+    );
+    await waitFor(() =>
+      expect(completePickupRequest).toHaveBeenCalledWith(
+        "request-1",
+        "business-1",
+      ),
+    );
+    expect(screen.getByText("Pickup completed.")).toBeInTheDocument();
+  });
+
+  it("renders the status labels for every stage", async () => {
+    await renderWithListings();
+
+    emitRequests([
+      requestFixture({ id: "r-pending", foodName: "Pending food", status: "pending" }),
+      requestFixture({ id: "r-declined", foodName: "Declined food", status: "declined" }),
+      requestFixture({ id: "r-picked", foodName: "Picked food", status: "picked_up" }),
+      requestFixture({ id: "r-done", foodName: "Done food", status: "completed" }),
+      requestFixture({ id: "r-assigned", foodName: "Assigned food", method: "delivery", status: "volunteer_assigned" }),
+    ]);
+
+    expect(screen.getByText("Pending business approval")).toBeInTheDocument();
+    expect(screen.getByText("Declined")).toBeInTheDocument();
+    expect(screen.getByText("Picked up")).toBeInTheDocument();
+    expect(screen.getByText("Completed")).toBeInTheDocument();
+    expect(screen.getByText("Volunteer assigned")).toBeInTheDocument();
+    // Declined and completed drop out of the active count.
+    expect(screen.getByLabelText("3 active requests")).toHaveTextContent("3");
+  });
+
+  it("shows the failure message and re-enables the actions", async () => {
+    const user = userEvent.setup();
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    respondToRequest.mockRejectedValueOnce(
+      new Error("This request has already been handled."),
+    );
+    await renderWithListings();
+
+    emitRequests([requestFixture({ id: "request-1" })]);
+
+    const accept = within(requestCard("Requested soup")).getByRole("button", {
+      name: "Accept",
+    });
+    await user.click(accept);
+
+    await waitFor(() =>
+      expect(
+        screen.getByText("This request has already been handled."),
+      ).toBeInTheDocument(),
+    );
+    expect(
+      within(requestCard("Requested soup")).getByRole("button", {
+        name: "Accept",
+      }),
+    ).not.toBeDisabled();
+
+    errorSpy.mockRestore();
   });
 });

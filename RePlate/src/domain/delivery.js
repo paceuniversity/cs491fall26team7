@@ -18,18 +18,40 @@ export function normalizeArea(area = "") {
   return area.trim().toLocaleLowerCase();
 }
 
+// Deliveries whose area fields were never filled in must stay visible. Hiding
+// them would strand real deliveries, so an unknown area matches every volunteer.
+export function hasKnownArea(delivery) {
+  return [delivery?.pickupArea, delivery?.deliveryArea].some(
+    (area) => typeof area === "string" && area.trim() !== "",
+  );
+}
+
+// Coordinates are a location too: a delivery pinned on the map must never be
+// filtered out just because its area text is missing.
+export function hasKnownLocation(delivery) {
+  return Boolean(
+    getPickupCoordinates(delivery) || getDropoffCoordinates(delivery),
+  );
+}
+
 export function isDeliveryNearVolunteer(delivery, volunteerArea) {
   const normalizedVolunteerArea = normalizeArea(volunteerArea);
   if (!normalizedVolunteerArea) return true;
+  if (!hasKnownArea(delivery)) return true;
 
-  return [delivery.pickupArea, delivery.deliveryArea]
-    .map(normalizeArea)
+  const matchesArea = [delivery?.pickupArea, delivery?.deliveryArea]
+    .map((area) => normalizeArea(area ?? ""))
     .some(
       (area) =>
         area &&
         (area.includes(normalizedVolunteerArea) ||
           normalizedVolunteerArea.includes(area)),
     );
+  if (matchesArea) return true;
+
+  // A pinned delivery can be matched on the map, so area text that merely
+  // disagrees with the volunteer area must not hide it.
+  return hasKnownLocation(delivery);
 }
 
 export function sortByPickupTime(deliveries) {

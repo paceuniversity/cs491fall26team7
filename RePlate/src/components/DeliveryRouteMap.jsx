@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import {
@@ -6,10 +6,16 @@ import {
   TILE_PROVIDERS,
   nextTileProvider,
 } from "../domain/mapTiles";
+import {
+  buildRouteUrl,
+  formatRouteSummary,
+  parseOsrmRoute,
+} from "../domain/route";
 import "./DeliveryRouteMap.css";
 
 const PICKUP_COLOR = "#17c59c";
 const DROPOFF_COLOR = "#0a647d";
+const ROUTE_COLOR = "#376f5b";
 
 function pinIcon(color) {
   return L.divIcon({
@@ -18,6 +24,22 @@ function pinIcon(color) {
     iconSize: [22, 22],
     iconAnchor: [11, 22],
   });
+}
+
+// Straight-line length in metres, used only to decide whether a real route is
+// worth zooming in on further than the two pins.
+function straightLineMeters(pickup, dropoff) {
+  const toRadians = (degrees) => (degrees * Math.PI) / 180;
+  const earthRadius = 6371000;
+  const latitudeDelta = toRadians(dropoff[0] - pickup[0]);
+  const longitudeDelta = toRadians(dropoff[1] - pickup[1]);
+  const a =
+    Math.sin(latitudeDelta / 2) ** 2 +
+    Math.cos(toRadians(pickup[0])) *
+      Math.cos(toRadians(dropoff[0])) *
+      Math.sin(longitudeDelta / 2) ** 2;
+
+  return 2 * earthRadius * Math.asin(Math.min(1, Math.sqrt(a)));
 }
 
 export default function DeliveryRouteMap({
@@ -31,11 +53,17 @@ export default function DeliveryRouteMap({
   scrollWheelZoom = false,
 }) {
   const containerRef = useRef(null);
+  const [routeInfo, setRouteInfo] = useState(null);
 
   const pickupLatitude = pickup?.latitude ?? null;
   const pickupLongitude = pickup?.longitude ?? null;
   const dropoffLatitude = dropoff?.latitude ?? null;
   const dropoffLongitude = dropoff?.longitude ?? null;
+
+  // The summary belongs to these coordinates only, so a re-render with new
+  // points shows nothing until the new route resolves.
+  const routeKey = `${pickupLatitude},${pickupLongitude};${dropoffLatitude},${dropoffLongitude};${variant}`;
+  const activeRoute = routeInfo?.key === routeKey ? routeInfo : null;
 
   useEffect(() => {
     const container = containerRef.current;
@@ -105,9 +133,12 @@ export default function DeliveryRouteMap({
         .bindTooltip("Drop-off");
     }
 
+    let directLine = null;
+    let controller = null;
+
     if (pickupPoint && dropoffPoint) {
       if (variant !== "minimal") {
-        L.polyline([pickupPoint, dropoffPoint], {
+        directLine = L.polyline([pickupPoint, dropoffPoint], {
           color: PICKUP_COLOR,
           weight: 4,
           opacity: 0.85,
@@ -122,10 +153,67 @@ export default function DeliveryRouteMap({
       map.setView(pickupPoint || dropoffPoint, zoom);
     }
 
+    // The driving route is an enhancement: it is fetched only when both pins are
+    // known, and any failure leaves the dashed direct line in place.
+    if (pickupPoint && dropoffPoint && variant !== "minimal") {
+      const url = buildRouteUrl(
+        { latitude: pickupPoint[0], longitude: pickupPoint[1] },
+        { latitude: dropoffPoint[0], longitude: dropoffPoint[1] },
+      );
+
+      if (url) {
+        controller = new AbortController();
+        let cancelled = false;
+
+        fetch(url, { signal: controller.signal })
+          .then((response) => (response.ok ? response.json() : null))
+          .then((payload) => {
+            if (cancelled) return;
+
+            const route = parseOsrmRoute(payload);
+            if (!route) {
+              setRouteInfo({ key: routeKey, status: "unavailable" });
+              return;
+            }
+
+            if (directLine) map.removeLayer(directLine);
+            L.polyline(route.points, {
+              color: ROUTE_COLOR,
+              weight: 5,
+              opacity: 0.9,
+            }).addTo(map);
+
+            if (
+              Number.isFinite(route.distanceMeters) &&
+              route.distanceMeters > straightLineMeters(pickupPoint, dropoffPoint)
+            ) {
+              map.fitBounds(
+                L.latLngBounds(route.points),
+                { padding: [36, 36], maxZoom: 15 },
+              );
+            }
+
+            setRouteInfo({
+              key: routeKey,
+              status: "ready",
+              summary: formatRouteSummary(
+                route.distanceMeters,
+                route.durationSeconds,
+              ),
+            });
+          })
+          .catch((error) => {
+            if (cancelled || error?.name === "AbortError") return;
+            setRouteInfo({ key: routeKey, status: "unavailable" });
+          });
+      }
+    }
+
     const resizeTimer = window.setTimeout(() => map.invalidateSize(), 0);
 
     return () => {
       window.clearTimeout(resizeTimer);
+      if (controller) controller.abort();
       map.remove();
     };
   }, [
@@ -135,12 +223,15 @@ export default function DeliveryRouteMap({
     pickupLabel,
     pickupLatitude,
     pickupLongitude,
+    routeKey,
     scrollWheelZoom,
     variant,
     zoom,
   ]);
 
   if (!pickup && !dropoff) return null;
+
+  const showSummary = variant !== "minimal" && activeRoute;
 
   return (
     <div
@@ -149,10 +240,26 @@ export default function DeliveryRouteMap({
           ? "delivery-map delivery-map--minimal"
           : "delivery-map"
       }
-      role="img"
-      aria-label={title || "Delivery route map"}
     >
-      <div className="delivery-map-canvas" ref={containerRef}></div>
+      <div
+        className="delivery-map-canvas"
+        ref={containerRef}
+        role="img"
+        aria-label={title || "Delivery route map"}
+      ></div>
+
+      {showSummary && activeRoute.status === "ready" && activeRoute.summary && (
+        <p className="delivery-route-summary" role="status">
+          <i className="bi bi-signpost-2" aria-hidden="true"></i>
+          {activeRoute.summary}
+        </p>
+      )}
+
+      {showSummary && activeRoute.status === "unavailable" && (
+        <p className="delivery-route-summary delivery-route-summary--muted" role="status">
+          Route unavailable. Showing the direct distance.
+        </p>
+      )}
     </div>
   );
 }

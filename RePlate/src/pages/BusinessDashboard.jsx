@@ -38,6 +38,17 @@ import useNow from "../hooks/useNow";
 import { PHASES, getListingPhase } from "../domain/listingLifecycle";
 import { buildRelistPayload, validateRelistWindow } from "../domain/relisting";
 import {
+  REQUEST_STATUS,
+  isDeliveryMethod,
+  requestStatusLabel,
+} from "../domain/requests";
+import {
+  advanceBusinessStatus,
+  completePickupRequest,
+  respondToRequest,
+  subscribeBusinessRequests,
+} from "../services/requestService";
+import {
   saveBusinessLocation,
   relistListing,
   updateListingsPickupSnapshot,
@@ -155,6 +166,44 @@ function formatPickupWindow(listing) {
   return `${formatDateTime(listing.pickupStartTime)} to ${formatDateTime(listing.pickupEndTime)}`;
 }
 
+function requestStatusVariant(status) {
+  if (
+    status === REQUEST_STATUS.PENDING ||
+    status === REQUEST_STATUS.PREPARING ||
+    status === REQUEST_STATUS.AWAITING_VOLUNTEER
+  ) {
+    return "pending";
+  }
+  if (
+    status === REQUEST_STATUS.ACCEPTED ||
+    status === REQUEST_STATUS.READY ||
+    status === REQUEST_STATUS.VOLUNTEER_ASSIGNED
+  ) {
+    return "progress";
+  }
+  if (
+    status === REQUEST_STATUS.PICKED_UP ||
+    status === REQUEST_STATUS.DELIVERED ||
+    status === REQUEST_STATUS.COMPLETED
+  ) {
+    return "ok";
+  }
+  return "muted";
+}
+
+function formatRequestDate(value) {
+  if (!value) return "Not recorded";
+  const date =
+    typeof value.toDate === "function" ? value.toDate() : new Date(value);
+  if (Number.isNaN(date.getTime())) return "Not recorded";
+
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
 function listingStatusLabel(status) {
   if (status === "available") return "Available";
   if (!status) return "Unavailable";
@@ -199,6 +248,12 @@ export default function BusinessDashboard({ onNavigate = () => {} }) {
   const [listingTab, setListingTab] = useState("active");
   const [relistId, setRelistId] = useState(null);
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
+  const [requests, setRequests] = useState([]);
+  const [requestsLoaded, setRequestsLoaded] = useState(false);
+  const [requestsError, setRequestsError] = useState("");
+  const [requestBusyId, setRequestBusyId] = useState("");
+  const [requestMessage, setRequestMessage] = useState("");
+  const [requestError, setRequestError] = useState("");
 
   const [isEditingLocation, setIsEditingLocation] = useState(false);
   const [addressForm, setAddressForm] = useState({ ...EMPTY_ADDRESS_FORM });
@@ -335,6 +390,32 @@ export default function BusinessDashboard({ onNavigate = () => {} }) {
     );
 
     return unsubscribe;
+  }, [canLoadListings, userId]);
+
+  // Incoming requests: same gating as the listings listener, and no state written
+  // synchronously in the effect body.
+  useEffect(() => {
+    if (!canLoadListings) return undefined;
+
+    const unsubscribe = subscribeBusinessRequests(
+      userId,
+      (nextRequests) => {
+        setRequests(
+          nextRequests.filter((request) => request.businessId === userId),
+        );
+        setRequestsLoaded(true);
+        setRequestsError("");
+      },
+      (error) => {
+        console.error("Error loading requests:", error);
+        setRequestsError("Incoming requests could not be loaded right now.");
+        setRequestsLoaded(true);
+      },
+    );
+
+    return () => {
+      if (typeof unsubscribe === "function") unsubscribe();
+    };
   }, [canLoadListings, userId]);
 
   // Dialog behaviour: background scroll is locked and the first field receives
@@ -556,6 +637,64 @@ export default function BusinessDashboard({ onNavigate = () => {} }) {
     const nextTab = LISTING_TABS[nextIndex].id;
     setListingTab(nextTab);
     listingTabRefs.current[nextTab]?.focus();
+  }
+
+  const activeRequestCount = requests.filter(
+    (request) =>
+      request.status !== REQUEST_STATUS.DECLINED &&
+      request.status !== REQUEST_STATUS.CANCELLED &&
+      request.status !== REQUEST_STATUS.COMPLETED &&
+      request.status !== REQUEST_STATUS.DELIVERED,
+  ).length;
+
+  async function runRequestAction(request, successMessage, action) {
+    if (!request?.id || requestBusyId) return;
+
+    setRequestBusyId(request.id);
+    setRequestMessage("");
+    setRequestError("");
+
+    try {
+      await action();
+      setRequestMessage(successMessage);
+    } catch (error) {
+      console.error("Request action failed:", error);
+      setRequestError(
+        error?.message || "That request could not be updated. Please try again.",
+      );
+    } finally {
+      setRequestBusyId("");
+    }
+  }
+
+  function handleAcceptRequest(request) {
+    return runRequestAction(request, "Request accepted.", () =>
+      respondToRequest(request.id, userId, "accepted"),
+    );
+  }
+
+  function handleDeclineRequest(request) {
+    return runRequestAction(request, "Request declined.", () =>
+      respondToRequest(request.id, userId, "declined"),
+    );
+  }
+
+  function handlePreparingRequest(request) {
+    return runRequestAction(request, "Request marked as preparing.", () =>
+      advanceBusinessStatus(request.id, userId, "preparing"),
+    );
+  }
+
+  function handleReadyRequest(request) {
+    return runRequestAction(request, "Request marked ready.", () =>
+      advanceBusinessStatus(request.id, userId, "ready"),
+    );
+  }
+
+  function handleCompleteRequest(request) {
+    return runRequestAction(request, "Pickup completed.", () =>
+      completePickupRequest(request.id, userId),
+    );
   }
 
   function openAccountMenu() {
@@ -1181,6 +1320,208 @@ export default function BusinessDashboard({ onNavigate = () => {} }) {
           <h2 className="business-stat-label">With photos</h2>
           <p className="business-stat-hint">Listings with a photo</p>
         </article>
+      </section>
+
+      <section className="business-requests" aria-labelledby="business-requests-title">
+        <div className="business-section-head">
+          <h2 id="business-requests-title">Incoming requests</h2>
+          <span
+            className="business-count-pill"
+            aria-label={`${activeRequestCount} active requests`}
+          >
+            {activeRequestCount}
+          </span>
+        </div>
+        <p className="business-section-sub">
+          Requests from recipients appear here. Accept or decline them, then mark
+          the food ready.
+        </p>
+
+        {requestMessage && (
+          <p className="business-status" role="status">
+            {requestMessage}
+          </p>
+        )}
+        {requestError && (
+          <p className="business-alert" role="alert">
+            {requestError}
+          </p>
+        )}
+        {requestsError && (
+          <p className="business-alert" role="alert">
+            {requestsError}
+          </p>
+        )}
+
+        {!requestsLoaded ? (
+          <p className="business-loading">Loading incoming requests...</p>
+        ) : requests.length === 0 ? (
+          <div className="business-empty">
+            <span className="business-empty-icon" aria-hidden="true">
+              <i className="bi bi-inbox"></i>
+            </span>
+            <h3>No requests yet</h3>
+            <p>When a recipient requests your food it shows up here.</p>
+          </div>
+        ) : (
+          <div className="business-request-grid">
+            {requests.map((request) => {
+              const isDelivery = isDeliveryMethod(request.method);
+              const isBusy = requestBusyId === request.id;
+              const hasVolunteer = Boolean(
+                request.volunteerName || request.volunteerId,
+              );
+              const missingDeliveryLocation =
+                isDelivery && !request.deliveryArea && !request.deliveryLocation;
+
+              return (
+                <article
+                  className="business-request-card"
+                  key={request.id}
+                  aria-labelledby={`request-title-${request.id}`}
+                >
+                  <div className="business-request-head">
+                    <div className="business-request-title-group">
+                      <h3 id={`request-title-${request.id}`}>
+                        {request.foodName || "Food request"}
+                      </h3>
+                      <p className="business-request-meta">
+                        {request.quantity}{" "}
+                        {request.quantity === 1 ? "serving" : "servings"} ·{" "}
+                        {request.recipientName || "Recipient"}
+                      </p>
+                    </div>
+                    <span className="business-request-method">
+                      <i
+                        className={`bi ${isDelivery ? "bi-truck" : "bi-bag"}`}
+                        aria-hidden="true"
+                      ></i>
+                      {isDelivery ? "Free delivery" : "Pickup"}
+                    </span>
+                  </div>
+
+                  <div className="business-request-body">
+                    <p className="business-request-meta">
+                      <i className="bi bi-clock" aria-hidden="true"></i>
+                      {formatPickupWindow(request)}
+                    </p>
+                    <p className="business-request-meta">
+                      <i className="bi bi-geo-alt" aria-hidden="true"></i>
+                      {request.pickupAddress ||
+                        request.pickupArea ||
+                        "Pickup address not set"}
+                    </p>
+                    {isDelivery && (
+                      <p className="business-request-meta">
+                        <i className="bi bi-truck" aria-hidden="true"></i>
+                        {request.deliveryAddress || "Delivery address not set"}
+                      </p>
+                    )}
+                    {isDelivery && hasVolunteer && (
+                      <p className="business-request-meta business-request-volunteer">
+                        <i className="bi bi-bicycle" aria-hidden="true"></i>
+                        {request.volunteerName
+                          ? `Volunteer: ${request.volunteerName}`
+                          : "Volunteer assigned"}
+                      </p>
+                    )}
+                    {isDelivery &&
+                      request.status === REQUEST_STATUS.AWAITING_VOLUNTEER && (
+                        <p className="business-request-waiting">
+                          Waiting for a volunteer
+                        </p>
+                      )}
+                    {missingDeliveryLocation && (
+                      <p className="business-request-hint" role="status">
+                        <i
+                          className="bi bi-exclamation-triangle"
+                          aria-hidden="true"
+                        ></i>
+                        Location incomplete: volunteers may not see this delivery
+                      </p>
+                    )}
+                    <p className="business-request-meta">
+                      <i className="bi bi-calendar-event" aria-hidden="true"></i>
+                      Requested {formatRequestDate(request.createdAt)}
+                    </p>
+                  </div>
+
+                  <span
+                    className={`business-request-status business-request-status--${requestStatusVariant(request.status)}`}
+                  >
+                    {requestStatusLabel(request.status)}
+                  </span>
+
+                  <footer className="business-request-actions">
+                    {request.status === REQUEST_STATUS.PENDING && (
+                      <>
+                        <button
+                          type="button"
+                          className="business-primary business-request-action"
+                          onClick={() => handleAcceptRequest(request)}
+                          disabled={isBusy}
+                        >
+                          {isBusy ? "Working..." : "Accept"}
+                        </button>
+                        <button
+                          type="button"
+                          className="business-button business-button--danger"
+                          onClick={() => handleDeclineRequest(request)}
+                          disabled={isBusy}
+                        >
+                          Decline
+                        </button>
+                      </>
+                    )}
+
+                    {request.status === REQUEST_STATUS.ACCEPTED && (
+                      <>
+                        <button
+                          type="button"
+                          className="business-primary business-request-action"
+                          onClick={() => handlePreparingRequest(request)}
+                          disabled={isBusy}
+                        >
+                          {isBusy ? "Working..." : "Mark preparing"}
+                        </button>
+                        <button
+                          type="button"
+                          className="business-button business-button--danger"
+                          onClick={() => handleDeclineRequest(request)}
+                          disabled={isBusy}
+                        >
+                          Decline
+                        </button>
+                      </>
+                    )}
+
+                    {request.status === REQUEST_STATUS.PREPARING && (
+                      <button
+                        type="button"
+                        className="business-primary business-request-action"
+                        onClick={() => handleReadyRequest(request)}
+                        disabled={isBusy}
+                      >
+                        {isBusy ? "Working..." : "Mark ready"}
+                      </button>
+                    )}
+
+                    {request.status === REQUEST_STATUS.READY && !isDelivery && (
+                      <button
+                        type="button"
+                        className="business-primary business-request-action"
+                        onClick={() => handleCompleteRequest(request)}
+                        disabled={isBusy}
+                      >
+                        {isBusy ? "Working..." : "Mark completed"}
+                      </button>
+                    )}
+                  </footer>
+                </article>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       <div className="business-body">
