@@ -5,6 +5,7 @@ import {
   getDropoffCoordinates,
   getNextDeliveryStatus,
   getPickupCoordinates,
+  hasKnownArea,
   isApprovedVolunteer,
 } from "../domain/delivery";
 import {
@@ -64,6 +65,18 @@ function descriptionOf(delivery) {
   const description =
     delivery.description || delivery.foodDescription || delivery.notes || "";
   return typeof description === "string" ? description.trim() : "";
+}
+
+// Explains why a delivery with no area data reached this volunteer's list.
+function DeliveryAreaNote({ delivery }) {
+  if (hasKnownArea(delivery)) return null;
+
+  return (
+    <p className="delivery-area-note">
+      <i className="bi bi-info-circle" aria-hidden="true"></i>
+      <span>Area not specified</span>
+    </p>
+  );
 }
 
 function buildDirectionsUrl(pickupAddress, dropoffAddress) {
@@ -235,7 +248,9 @@ export default function VolunteerDeliveries({ profile, onNavigate = () => {} }) 
     setMessage("");
 
     try {
-      const acceptedDelivery = await acceptDeliveryRequest(delivery.id, userId);
+      const acceptedDelivery = await acceptDeliveryRequest(delivery.id, userId, {
+        volunteerName,
+      });
       setOpportunities((currentOpportunities) =>
         currentOpportunities.filter(
           (opportunity) => opportunity.id !== delivery.id,
@@ -481,6 +496,8 @@ export default function VolunteerDeliveries({ profile, onNavigate = () => {} }) 
 
                 <DeliveryRoute delivery={delivery} />
 
+                <DeliveryAreaNote delivery={delivery} />
+
                 <p className="delivery-time-row">
                   <i className="bi bi-clock-history" aria-hidden="true"></i>
                   <span>
@@ -565,6 +582,8 @@ export default function VolunteerDeliveries({ profile, onNavigate = () => {} }) 
                 )}
 
                 <DeliveryRoute delivery={delivery} />
+
+                <DeliveryAreaNote delivery={delivery} />
 
                 <p className="delivery-time-row">
                   <i className="bi bi-clock-history" aria-hidden="true"></i>

@@ -1,8 +1,5 @@
 import { useState } from "react";
-import {
-  checkEligibility,
-  validateEligibilityInput,
-} from "../domain/eligibility";
+import { validateEligibilityInput } from "../domain/eligibility";
 import { saveEligibilityResult } from "../services/eligibilityService";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "../firebase";
@@ -14,12 +11,41 @@ const EMPTY_FORM = {
   dateOfBirth: "",
 };
 
-export default function EligibilityVerification({ userId, role, setPage }) {
+const ELIGIBILITY_TYPE_LABELS = {
+  "low-income": "Low-income assistance",
+  disability: "Disability assistance",
+};
+
+function describeTypes(types) {
+  if (!Array.isArray(types)) return [];
+  return types.map((type) => ELIGIBILITY_TYPE_LABELS[type] ?? type);
+}
+
+function formatDecisionDate(value) {
+  if (!value) return "";
+  const date = typeof value.toDate === "function" ? value.toDate() : new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+
+  return date.toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+export default function EligibilityVerification({ profile, userId, role, setPage }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [errors, setErrors] = useState({});
   const [result, setResult] = useState(null);
   const [submitError, setSubmitError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  const eligibility = profile?.eligibility ?? {};
+  const eligibilityStatus = eligibility.status ?? profile?.eligibilityStatus;
+  const approvedTypes = describeTypes(eligibility.eligibilityTypes);
+  const decisionDate = formatDecisionDate(
+    eligibility.reviewedAt ?? eligibility.checkedAt,
+  );
 
   function handleChange(event) {
     setForm({ ...form, [event.target.name]: event.target.value });
@@ -68,9 +94,14 @@ export default function EligibilityVerification({ userId, role, setPage }) {
           "Your eligibility application is pending review.",
       };
 
-      await saveEligibilityResult(userId, eligibilityResult);
+      // The stored status is authoritative: a client check can only ever land
+      // on pending review, so the card never claims the user is verified.
+      const savedResult = await saveEligibilityResult(
+        userId,
+        eligibilityResult,
+      );
 
-      setResult(eligibilityResult);
+      setResult(savedResult);
 
       setTimeout(() => {
         setPage("browse");
@@ -91,6 +122,66 @@ export default function EligibilityVerification({ userId, role, setPage }) {
       <p id={`${field}-error`} className="field-error" role="alert">
         {errors[field]}
       </p>
+    );
+  }
+
+  // A stored decision is final for the recipient, so the form is never shown
+  // again for an approved or in-review application: re-submitting would overwrite
+  // the admin decision with a fresh pending review.
+  if (eligibilityStatus === "verified") {
+    return (
+      <div className="eligibility-page">
+        <section className="eligibility-card" aria-labelledby="eligibility-title">
+          <div className="eligibility-header">
+            <div className="eligibility-icon">
+              <i className="bi bi-shield-check"></i>
+            </div>
+
+            <h2 id="eligibility-title">Your eligibility is verified</h2>
+
+            <p>
+              You can request free food and choose free delivery in the request
+              dialog.
+            </p>
+          </div>
+
+          <div className="status-message status-verified" role="status">
+            <strong>Verified</strong>
+            {approvedTypes.length > 0 && (
+              <p>Approved for: {approvedTypes.join(" and ")}.</p>
+            )}
+            {decisionDate && <p>Confirmed {decisionDate}.</p>}
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  if (eligibilityStatus === "pending-review" || eligibilityStatus === "pending") {
+    return (
+      <div className="eligibility-page">
+        <section className="eligibility-card" aria-labelledby="eligibility-title">
+          <div className="eligibility-header">
+            <div className="eligibility-icon">
+              <i className="bi bi-hourglass-split"></i>
+            </div>
+
+            <h2 id="eligibility-title">
+              Your eligibility application is under review
+            </h2>
+
+            <p>
+              An admin reviews every application. No action is needed from you,
+              and you can request food once a decision is made.
+            </p>
+          </div>
+
+          <div className="status-message status-pending-review" role="status">
+            <strong>Under review</strong>
+            <p>This page updates as soon as the review is complete.</p>
+          </div>
+        </section>
+      </div>
     );
   }
 
@@ -116,8 +207,8 @@ export default function EligibilityVerification({ userId, role, setPage }) {
           <summary>Show demo records</summary>
 
           <ul>
-            <li>Verified: RPL-1001, Rivera, 1988-04-12</li>
-            <li>Not eligible: RPL-1015, Walker, 1980-06-23</li>
+            <li>Demo record: RPL-1001, Rivera, 1988-04-12</li>
+            <li>Demo record: RPL-1015, Walker, 1980-06-23</li>
           </ul>
         </details>
 

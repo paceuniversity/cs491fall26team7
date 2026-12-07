@@ -14,8 +14,10 @@ import {
   isDeliveryNearVolunteer,
   sortByPickupTime,
 } from "../domain/delivery";
+import { VOLUNTEER_SYNC } from "../domain/requests";
 
 const DELIVERY_REQUESTS_COLLECTION = "deliveryRequests";
+const FOOD_REQUESTS_COLLECTION = "foodRequests";
 
 export async function getAvailableDeliveryOpportunities(volunteerArea = "") {
   const availableQuery = query(
@@ -36,10 +38,19 @@ export async function getAvailableDeliveryOpportunities(volunteerArea = "") {
   );
 }
 
-export async function acceptDeliveryRequest(deliveryId, volunteerId) {
+export async function acceptDeliveryRequest(deliveryId, volunteerId, options = {}) {
   if (!deliveryId || !volunteerId) {
     throw new Error("A delivery and volunteer are required.");
   }
+
+  // Accepts either a plain name or { volunteerName }, so existing callers keep
+  // working while the display name can travel with the assignment.
+  const volunteerName =
+    typeof options === "string"
+      ? options.trim()
+      : typeof options?.volunteerName === "string"
+        ? options.volunteerName.trim()
+        : "";
 
   const deliveryReference = doc(db, DELIVERY_REQUESTS_COLLECTION, deliveryId);
 
@@ -54,18 +65,40 @@ export async function acceptDeliveryRequest(deliveryId, volunteerId) {
       throw new Error("This delivery has already been accepted.");
     }
 
+    // The parent food request, when there is one, follows the delivery status.
+    // It also names this delivery document so a rule can verify the volunteer
+    // was assigned the delivery that moved the request forward.
+    const requestReference = delivery.requestId
+      ? doc(db, FOOD_REQUESTS_COLLECTION, delivery.requestId)
+      : null;
+    const requestSnapshot = requestReference
+      ? await transaction.get(requestReference)
+      : null;
+
     transaction.update(deliveryReference, {
       status: DELIVERY_STATUS.ACCEPTED,
       volunteerId,
+      volunteerName,
       acceptedAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
+
+    if (requestReference && requestSnapshot?.exists()) {
+      transaction.update(requestReference, {
+        status: VOLUNTEER_SYNC[DELIVERY_STATUS.ACCEPTED],
+        volunteerId,
+        volunteerName,
+        deliveryRequestId: deliveryId,
+        updatedAt: serverTimestamp(),
+      });
+    }
 
     return {
       id: deliverySnapshot.id,
       ...delivery,
       status: DELIVERY_STATUS.ACCEPTED,
       volunteerId,
+      volunteerName,
     };
   });
 }
@@ -123,11 +156,29 @@ export async function updateDeliveryStatus(
     const statusTimestampField =
       nextStatus === DELIVERY_STATUS.PICKED_UP ? "pickedUpAt" : "deliveredAt";
 
+    const requestReference = delivery.requestId
+      ? doc(db, FOOD_REQUESTS_COLLECTION, delivery.requestId)
+      : null;
+    const requestSnapshot = requestReference
+      ? await transaction.get(requestReference)
+      : null;
+
     transaction.update(deliveryReference, {
       status: nextStatus,
       [statusTimestampField]: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
+
+    if (requestReference && requestSnapshot?.exists()) {
+      // Same pairing as acceptance: the request names the delivery document so
+      // rules can prove which assignment produced this status change.
+      transaction.update(requestReference, {
+        status: VOLUNTEER_SYNC[nextStatus],
+        volunteerId,
+        deliveryRequestId: deliveryId,
+        updatedAt: serverTimestamp(),
+      });
+    }
 
     return {
       id: deliverySnapshot.id,
