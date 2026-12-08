@@ -2,6 +2,7 @@ import { useState } from "react";
 import { createUserWithEmailAndPassword } from "firebase/auth";
 import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "./firebase";
+import { validatePassword, PASSWORD_HINT } from "./services/passwordPolicy";
 import "./Register.css";
 
 function generateVerificationCode() {
@@ -20,6 +21,14 @@ function Register({ setPage }) {
   const handleRegister = async (e) => {
     e.preventDefault();
     setError("");
+
+    // US42: same password rule as business and volunteer sign-up
+    const passwordError = validatePassword(password, email);
+    if (passwordError) {
+      setError(passwordError);
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -56,7 +65,7 @@ function Register({ setPage }) {
         {!verificationCode ? (
           <>
             <div className="register-header">
-              <div className="register-icon">♡</div>
+              <div className="register-icon" aria-hidden="true">♡</div>
 
               <h1>Join our community</h1>
 
@@ -105,13 +114,15 @@ function Register({ setPage }) {
                 <input
                   id="password"
                   type="password"
-                  placeholder="At least 6 characters"
+                  placeholder="At least 8 characters"
+                  autoComplete="new-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  minLength={6}
+                  minLength={8}
+                  aria-describedby="password-hint"
                   required
                 />
-                <span className="input-hint">Use at least 6 characters.</span>
+                <span id="password-hint" className="input-hint">{PASSWORD_HINT}</span>
               </div>
 
               {error && (
@@ -141,8 +152,8 @@ function Register({ setPage }) {
             </p>
           </>
         ) : (
-          <div className="register-success">
-            <div className="success-icon">✓</div>
+          <div className="register-success" role="status">
+            <div className="success-icon" aria-hidden="true">✓</div>
 
             <h2>You're all signed up!</h2>
 
