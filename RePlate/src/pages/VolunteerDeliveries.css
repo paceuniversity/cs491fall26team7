@@ -717,3 +717,148 @@
     transform: none;
   }
 }
+/* US47: Responsive volunteer dashboard */
+
+.delivery-grid {
+  grid-template-columns:
+    repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+}
+
+.delivery-stats {
+  grid-template-columns:
+    repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+}
+
+.delivery-hero > *,
+.delivery-hero-actions,
+.delivery-stat,
+.delivery-card,
+.delivery-card-head > *,
+.delivery-route,
+.delivery-recent-body {
+  min-width: 0;
+}
+
+.delivery-card-head,
+.delivery-meta {
+  flex-wrap: wrap;
+}
+
+.delivery-status,
+.delivery-chip,
+.delivery-recent-time {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.delivery-card h3,
+.delivery-description,
+.delivery-stop-sub,
+.delivery-recent-name,
+.delivery-stat-hint,
+.delivery-message,
+.delivery-area-note,
+.delivery-time-row {
+  overflow-wrap: anywhere;
+}
+
+.delivery-progress-label {
+  max-width: 100%;
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+
+.delivery-primary,
+.delivery-refresh {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.delivery-directions {
+  min-height: 44px;
+}
+
+@media (max-width: 640px) {
+  .volunteer-deliveries {
+    width: calc(100% - 24px);
+  }
+
+  .delivery-hero {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 22px 16px;
+    gap: 18px;
+  }
+
+  .delivery-hero h1 {
+    font-size: clamp(1.5rem, 6vw, 2rem);
+  }
+
+  .delivery-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .delivery-stats {
+    gap: 12px;
+  }
+
+  .delivery-stat {
+    padding: 16px;
+  }
+
+  .delivery-card {
+    padding: 18px 14px;
+  }
+
+  .delivery-route {
+    padding: 12px;
+  }
+
+  .delivery-stop {
+    gap: 8px;
+  }
+
+  .delivery-recent-row {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .delivery-recent-time {
+    flex-basis: 100%;
+  }
+
+  .volunteer-deliveries section {
+    margin-top: 28px;
+  }
+}
+
+@media (max-width: 360px) {
+  .delivery-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .delivery-progress {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .delivery-progress-step {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .delivery-progress-step:not(:last-child)::after {
+    display: none;
+  }
+
+  .delivery-progress-dot {
+    flex-shrink: 0;
+  }
+
+  .delivery-progress-label {
+    font-size: 0.8rem;
+  }
+}
