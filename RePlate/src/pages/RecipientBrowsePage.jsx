@@ -759,8 +759,12 @@ function handleSearchSubmit(event) {
                     </button>
 
                     {showLocationInput && (
-                        <div className="location-popup" onClick={(e) => e.stopPropagation()}>
-                            <h3>{deliveryMode === "delivery" ? "Set Your Delivery Address" : "Set Your Pickup Location"}</h3>
+                        <div
+                            className="location-popup"
+                            role="dialog"
+                            aria-labelledby="location-popup-title"
+                            onClick={(e) => e.stopPropagation()}>
+                            <h3 id="location-popup-title">{deliveryMode === "delivery" ? "Set Your Delivery Address" : "Set Your Pickup Location"}</h3>
                             <p>
                                 {deliveryMode === "delivery"
                                     ? "This single saved address is used for free delivery requests."
@@ -993,8 +997,9 @@ function handleSearchSubmit(event) {
                             <div className="recipient-toolbar-copy">
                                 <div className="recipient-section-head">
                                     <h2 id="recipient-discovery-title">Available food nearby</h2>
-                                    <span className="recipient-count-pill" aria-label={`${filteredListings.length} listings`}>
+                                    <span className="recipient-count-pill">
                                         {filteredListings.length}
+                                        <span className="sr-only"> listings</span>
                                     </span>
                                 </div>
                                 <p className="recipient-section-sub">
@@ -1160,10 +1165,9 @@ function handleSearchSubmit(event) {
                     <section className="recipient-requests" aria-labelledby="recipient-requests-title">
                         <div className="recipient-section-head">
                             <h2 id="recipient-requests-title">My requests</h2>
-                            <span
-                                className="recipient-count-pill"
-                                aria-label={`${requests.length} requests`}>
+                            <span className="recipient-count-pill">
                                 {requests.length}
+                                <span className="sr-only"> requests</span>
                             </span>
                         </div>
 
@@ -1316,7 +1320,7 @@ function handleSearchSubmit(event) {
                         </div>
 
                         {/* US31: Food safety information */}
-                        <div className="food-safety-info" aria-labelledby="food-safety-title">
+                        <section className="food-safety-info" aria-labelledby="food-safety-title">
                             <h4 id="food-safety-title">Food Safety</h4>
                             <p><strong>Allergens:</strong> {describeAllergens(selectedListing)}</p>
                             {selectedListing.preparedDate && (
@@ -1325,7 +1329,7 @@ function handleSearchSubmit(event) {
                             {selectedListing.handlingNotes && (
                                 <p><strong>Handling:</strong> {selectedListing.handlingNotes}</p>
                             )}
-                        </div>
+                        </section>
 
                         <div className="request-quantity">
                             <label htmlFor="request-quantity-input">Quantity</label>
