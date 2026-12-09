@@ -10,7 +10,7 @@ Finish the stories carried over from Sprint 2 and deliver the Sprint 3 quality s
 ## Demo links
 
 - **Repository:** [paceuniversity/cs491fall26team7](https://github.com/paceuniversity/cs491fall26team7)
-- **Demo video:** [RePlate Demo]()
+- **Demo video:** [RePlate Demo](https://drive.google.com/file/d/19EqKeS6-vm6MVqu9pA8uJSsj1DdCnHRg/view?usp=sharing)
 - **GitHub Insights:** [Contributors](https://github.com/paceuniversity/cs491fall26team7/graphs/contributors) | [Activity](https://github.com/paceuniversity/cs491fall26team7/activity)
 
 ## Stories planned versus implemented
