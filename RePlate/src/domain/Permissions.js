@@ -22,6 +22,8 @@ const PAGE_PERMISSIONS = Object.freeze({
   "business-dashboard": [ROLES.BUSINESS],
 
   browse: [ROLES.RECIPIENT],
+  
+  "delivery-messages": [ROLES.RECIPIENT],
 
   eligibility: [ROLES.RECIPIENT],
 
