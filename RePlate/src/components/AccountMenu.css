@@ -2,7 +2,6 @@
    The card shell (overlay, card, avatar, title, subtitle) lives in
    AccountMenuCard.css and is not restyled here. */
 
-
 .account-menu-row {
   display: flex;
   align-items: center;
@@ -16,7 +15,9 @@
   border: 1px solid #dce7d9;
   border-radius: 10px;
   cursor: pointer;
-  transition: background 160ms ease, border-color 160ms ease;
+  transition:
+    background 160ms ease,
+    border-color 160ms ease;
 }
 
 .account-menu-row:hover {
@@ -89,7 +90,9 @@
   border: none;
   border-radius: 11px;
   cursor: pointer;
-  transition: background 160ms ease, opacity 160ms ease;
+  transition:
+    background 160ms ease,
+    opacity 160ms ease;
 }
 
 .account-menu-logout:hover:not(:disabled) {
@@ -200,7 +203,9 @@
   color: #ffffff;
   background: #17c59c;
   border: none;
-  transition: background 160ms ease, opacity 160ms ease;
+  transition:
+    background 160ms ease,
+    opacity 160ms ease;
 }
 
 .account-menu-primary:hover:not(:disabled) {
@@ -342,5 +347,96 @@
 @media (max-width: 420px) {
   .account-menu-confirm-actions {
     flex-direction: column;
+  }
+}
+/* US47: Responsive account menu */
+
+.account-menu-row,
+.account-menu-row-text,
+.account-menu-field,
+.account-menu-readonly,
+.account-menu-actions,
+.account-menu-confirm-actions {
+  min-width: 0;
+}
+
+.account-menu-row-text strong,
+.account-menu-row-text small,
+.account-menu-readonly strong,
+.account-menu-note,
+.account-menu-error,
+.account-menu-message,
+.account-menu-error-box,
+.account-menu-confirm-message {
+  overflow-wrap: anywhere;
+}
+
+.account-menu-row-text small,
+.account-menu-readonly strong {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.account-menu-row > .bi-chevron-right {
+  flex-shrink: 0;
+}
+
+.account-menu-field input,
+.account-menu-field select {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+}
+
+.account-menu-actions,
+.account-menu-confirm-actions {
+  flex-wrap: wrap;
+}
+
+.account-menu-row,
+.account-menu-primary,
+.account-menu-secondary,
+.account-menu-logout,
+.account-menu-confirm-cancel,
+.account-menu-confirm-logout {
+  min-width: 0;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .account-menu-row {
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .account-menu-field input,
+  .account-menu-field select {
+    font-size: max(1rem, 16px);
+  }
+
+  .account-menu-readonly p {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .account-menu-actions {
+    flex-direction: column;
+  }
+
+  .account-menu-actions button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 360px) {
+  .account-menu-row-icon {
+    width: 32px;
+    height: 32px;
+  }
+
+  .account-menu-readonly {
+    padding: 10px;
   }
 }

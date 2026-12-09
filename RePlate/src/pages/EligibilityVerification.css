@@ -236,3 +236,63 @@
     transition: none;
   }
 }
+/* US47: Responsive eligibility verification */
+
+.eligibility-card,
+.eligibility-form,
+.eligibility-card .form-field {
+  min-width: 0;
+}
+
+.eligibility-card .form-field input {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+}
+
+.eligibility-card .demo-records,
+.eligibility-card .field-error,
+.eligibility-card .status-message {
+  overflow-wrap: anywhere;
+}
+
+#root .eligibility-submit {
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .eligibility-page {
+    padding: 24px 12px;
+  }
+
+  .eligibility-card {
+    padding: 24px 18px;
+  }
+
+  .eligibility-card .form-field input {
+    font-size: 1rem;
+  }
+
+  .eligibility-card .demo-records {
+    padding: 12px;
+  }
+
+  .eligibility-form {
+    gap: 16px;
+  }
+}
+
+@media (max-width: 360px) {
+  .eligibility-card {
+    padding: 20px 14px;
+  }
+
+  .eligibility-header h2 {
+    font-size: 1.25rem;
+  }
+
+  .eligibility-card .status-message {
+    padding: 12px;
+  }
+}

@@ -115,3 +115,62 @@
     padding: 16px;
   }
 }
+/* US47: Responsive administrator incident reports */
+
+.incident-stat,
+.incident-filter,
+.incident-list,
+.incident-card-header > *,
+.incident-details,
+.incident-description {
+  min-width: 0;
+}
+
+.incident-stat,
+.incident-status,
+.incident-description p {
+  overflow-wrap: anywhere;
+}
+
+.incident-status {
+  max-width: 100%;
+}
+
+.incident-filter select {
+  min-width: 0;
+  min-height: 44px;
+}
+
+@media (max-width: 600px) {
+  .incident-stats {
+    gap: 12px;
+    margin: 18px 0;
+  }
+
+  .incident-stat {
+    padding: 16px;
+  }
+
+  .incident-filter select {
+    max-width: 100%;
+    font-size: 1rem;
+  }
+
+  .incident-card {
+    padding: 14px;
+  }
+
+  .incident-description {
+    padding: 12px;
+  }
+}
+
+@media (max-width: 360px) {
+  .incident-card {
+    padding: 12px;
+  }
+
+  .incident-card-header h3 {
+    font-size: 1rem;
+  }
+}

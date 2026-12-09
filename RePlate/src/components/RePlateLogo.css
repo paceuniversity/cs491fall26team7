@@ -2,20 +2,41 @@
    business dashboard all render this markup, so these base rules stay global. */
 
 .replate-logo {
-    font-family: "Arial Rounded MT Bold", sans-serif;
-    font-size: 30px;
-    font-weight: bold;
-    color: black;
-    letter-spacing: -1.2px;
+  font-family: "Arial Rounded MT Bold", sans-serif;
+  font-size: 30px;
+  font-weight: bold;
+  color: black;
+  letter-spacing: -1.2px;
 }
 
 .replate-logo span:last-child {
-    color: #0f766e;
+  color: #0f766e;
 }
 
 /* In-page headers use the smaller cut; page-level rules can still override it. */
 
 .replate-logo--header {
+  font-size: 26px;
+  flex-shrink: 0;
+}
+/* US47: Responsive RePlate wordmark */
+
+.replate-logo {
+  max-width: 100%;
+}
+
+@media (max-width: 600px) {
+  .replate-logo {
     font-size: 26px;
-    flex-shrink: 0;
+  }
+
+  .replate-logo--header {
+    font-size: 22px;
+  }
+}
+
+@media (max-width: 360px) {
+  .replate-logo--header {
+    font-size: 20px;
+  }
 }

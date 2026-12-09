@@ -107,3 +107,64 @@
   color: #2d4b37;
   text-align: center;
 }
+/* US47: Responsive account settings */
+
+.account-settings-page,
+.account-settings-card,
+.account-info,
+.account-settings-card .text-size-section,
+.account-settings-card .text-size-controls {
+  min-width: 0;
+}
+
+.account-info p,
+.account-settings-card > p,
+.account-settings-card .text-size-label {
+  overflow-wrap: anywhere;
+}
+
+.account-settings-card .text-size-controls {
+  max-width: 100%;
+}
+
+#root .account-logout-button {
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .account-settings-page {
+    padding: 24px 12px;
+  }
+
+  .account-settings-card {
+    padding: 28px 20px;
+    border-radius: 18px;
+  }
+
+  .account-settings-card h1 {
+    font-size: 1.5rem;
+  }
+
+  .account-info {
+    margin-top: 24px;
+  }
+
+  .account-info p {
+    padding: 12px;
+  }
+
+  .account-settings-card .text-size-controls {
+    gap: 8px;
+  }
+
+  .account-settings-card .text-size-controls button {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 360px) {
+  .account-settings-card {
+    padding: 20px 14px;
+  }
+}
