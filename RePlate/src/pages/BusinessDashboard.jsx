@@ -34,6 +34,7 @@ import MapPanel from "../components/MapPanel.jsx";
 import CountdownBadge from "../components/CountdownBadge";
 import RePlateLogo from "../components/RePlateLogo";
 import AccountMenu from "../components/AccountMenu";
+import DonationConfirmations from "../components/DonationConfirmations";
 import useNow from "../hooks/useNow";
 import { PHASES, getListingPhase } from "../domain/listingLifecycle";
 import { buildRelistPayload, validateRelistWindow } from "../domain/relisting";
@@ -1325,11 +1326,9 @@ export default function BusinessDashboard({ onNavigate = () => {} }) {
       <section className="business-requests" aria-labelledby="business-requests-title">
         <div className="business-section-head">
           <h2 id="business-requests-title">Incoming requests</h2>
-          <span
-            className="business-count-pill"
-            aria-label={`${activeRequestCount} active requests`}
-          >
+          <span className="business-count-pill">
             {activeRequestCount}
+            <span className="sr-only"> active requests</span>
           </span>
         </div>
         <p className="business-section-sub">
@@ -1523,6 +1522,9 @@ export default function BusinessDashboard({ onNavigate = () => {} }) {
           </div>
         )}
       </section>
+
+      {/* US17: confirmations when donations are picked up or delivered */}
+      <DonationConfirmations requests={requests} />
 
       <div className="business-body">
         <section
