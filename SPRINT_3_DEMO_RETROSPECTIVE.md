@@ -48,15 +48,8 @@ Screenshots for this retrospective are in a separate file.
 
 ## Sprint burndown
 
-```mermaid
-```mermaid
-xychart-beta
-    title "Sprint 3 Planned vs. Actual Burndown"
-    x-axis ["11/30", "12/02", "12/06", "12/08", "12/09"]
-    y-axis "Remaining story points" 0 --> 70
-    line [70, 53, 35, 18, 0]
-    line [70, 62, 60, 37, 0]
-```
+<img width="1400" height="999" alt="image" src="https://github.com/user-attachments/assets/b8d56902-9e3d-40e4-bb75-2f108f559146" />
+
 
 - **Blue line:** Planned burndown
 - **Green line:** Actual burndown
