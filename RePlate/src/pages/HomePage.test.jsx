@@ -40,7 +40,7 @@ describe("HomePage navigation", () => {
       within(banner).getByRole("button", { name: "Get started" }),
     ).toBeInTheDocument();
     expect(
-      within(banner).queryByRole("button", { name: "Account menu" }),
+      within(banner).queryByRole("button", { name: "Account settings" }),
     ).not.toBeInTheDocument();
   });
 
@@ -59,18 +59,42 @@ describe("HomePage navigation", () => {
       screen.queryByRole("heading", { name: "Join RePlate" }),
     ).not.toBeInTheDocument();
 
-    await user.click(within(banner).getByRole("button", { name: "Account menu" }));
+    await user.click(
+      within(banner).getByRole("button", { name: "Account settings" }),
+    );
 
     expect(setPage).toHaveBeenCalledWith("account-settings");
   });
 
-  it("routes the nav links and the footer links to their pages", async () => {
+  it("sends a signed-out visitor from Browse food to registration", async () => {
     const user = userEvent.setup();
     const { setPage } = renderHome();
 
     const nav = screen.getByRole("navigation", { name: "Homepage sections" });
     await user.click(within(nav).getByRole("button", { name: "Browse food" }));
+    expect(setPage).toHaveBeenCalledWith("register");
+
+    const footer = screen.getByRole("contentinfo");
+    await user.click(within(footer).getByRole("button", { name: "Browse food" }));
+    expect(setPage).toHaveBeenLastCalledWith("register");
+  });
+
+  it("sends a signed-in recipient from Browse food to the browse page", async () => {
+    const user = userEvent.setup();
+    const { setPage } = renderHome({ profile: PROFILE });
+
+    const nav = screen.getByRole("navigation", { name: "Homepage sections" });
+    await user.click(within(nav).getByRole("button", { name: "Browse food" }));
     expect(setPage).toHaveBeenCalledWith("browse");
+
+    const footer = screen.getByRole("contentinfo");
+    await user.click(within(footer).getByRole("button", { name: "Browse food" }));
+    expect(setPage).toHaveBeenLastCalledWith("browse");
+  });
+
+  it("routes the footer links to their pages", async () => {
+    const user = userEvent.setup();
+    const { setPage } = renderHome();
 
     const footer = screen.getByRole("contentinfo");
     await user.click(within(footer).getByRole("button", { name: "Get started" }));
@@ -105,7 +129,7 @@ describe("HomePage hero", () => {
     await user.click(
       within(hero).getByRole("button", { name: "Explore available food" }),
     );
-    expect(setPage).toHaveBeenCalledWith("browse");
+    expect(setPage).toHaveBeenCalledWith("register");
 
     await user.click(within(hero).getByRole("button", { name: "Get started" }));
     expect(setPage).toHaveBeenCalledWith("register");
@@ -114,6 +138,38 @@ describe("HomePage hero", () => {
       within(hero).getByRole("button", { name: /I run a business/i }),
     );
     expect(setPage).toHaveBeenCalledWith("business");
+  });
+
+  it("does not invite a signed-in recipient to run a business", () => {
+    renderHome({ profile: PROFILE });
+
+    const hero = screen.getByRole("region", { name: /surplus food/i });
+
+    expect(
+      within(hero).queryByRole("button", { name: /I run a business/i }),
+    ).toBeNull();
+  });
+
+  it("keeps the business invite on the signed-out lander", () => {
+    renderHome();
+
+    const hero = screen.getByRole("region", { name: /surplus food/i });
+
+    expect(
+      within(hero).getByRole("button", { name: /I run a business/i }),
+    ).toBeInTheDocument();
+  });
+
+  it("sends a signed-in recipient from the hero CTA to the browse page", async () => {
+    const user = userEvent.setup();
+    const { setPage } = renderHome({ profile: PROFILE });
+
+    const hero = screen.getByRole("region", { name: /surplus food/i });
+    await user.click(
+      within(hero).getByRole("button", { name: "Explore available food" }),
+    );
+
+    expect(setPage).toHaveBeenCalledWith("browse");
   });
 
   it("renders the preview rows without invented statistics", () => {

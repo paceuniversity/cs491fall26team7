@@ -10,6 +10,7 @@ import {
 } from "../services/accessibilityService";
 import AccessibilityPreferences from "./AccessibilityPreferences";
 
+
 vi.mock("../services/accessibilityService", () => ({
   getAccessibilityPreferences: vi.fn(),
   saveAccessibilityPreferences: vi.fn(),

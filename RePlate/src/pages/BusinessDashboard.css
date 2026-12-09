@@ -214,19 +214,11 @@
   align-items: center;
   gap: 26px;
   margin-top: 22px;
-  padding: 34px 36px;
+  padding: 26px 30px;
   color: #ffffff;
   background:
-    radial-gradient(
-      circle at 88% 6%,
-      rgb(255 255 255 / 20%) 0 120px,
-      transparent 121px
-    ),
-    radial-gradient(
-      circle at 6% 110%,
-      rgb(255 255 255 / 12%) 0 150px,
-      transparent 151px
-    ),
+    radial-gradient(circle at 88% 6%, rgb(255 255 255 / 20%) 0 120px, transparent 121px),
+    radial-gradient(circle at 6% 110%, rgb(255 255 255 / 12%) 0 150px, transparent 151px),
     linear-gradient(135deg, var(--biz-navy), #168a8d 58%, var(--biz-teal));
   border: 1px solid rgb(23 197 156 / 40%);
   border-radius: 24px;
@@ -461,14 +453,14 @@
 .business-stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 16px;
+  gap: 14px;
   margin-top: 22px;
 }
 
 .business-stat {
   position: relative;
   overflow: hidden;
-  padding: 20px 20px 18px;
+  padding: 16px;
   background: var(--biz-surface);
   border: 1px solid var(--biz-border);
   border-radius: 18px;
@@ -551,7 +543,7 @@
 /* Incoming requests */
 
 .business-requests {
-  margin-top: 24px;
+  margin-top: 20px;
 }
 
 .business-section-sub {
@@ -561,39 +553,160 @@
   line-height: 1.5;
 }
 
-.business-request-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 18px;
+/* Order filters */
+
+.business-order-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+
+.business-order-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 6px 14px;
+  color: var(--biz-muted);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  background: var(--biz-soft);
+  border: 1px solid var(--biz-border);
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    background 160ms ease,
+    color 160ms ease,
+    border-color 160ms ease;
+}
+
+.business-order-filter:hover {
+  color: var(--biz-navy);
+  background: #eaf4ef;
+}
+
+.business-order-filter[aria-pressed="true"] {
+  color: #0f6b4f;
+  background: var(--biz-surface);
+  border-color: var(--biz-teal);
+  box-shadow: inset 0 0 0 1px var(--biz-teal);
+}
+
+.business-order-filter-count {
+  min-width: 20px;
+  padding: 1px 6px;
+  color: var(--biz-navy);
+  font-size: 0.74rem;
+  text-align: center;
+  background: #e7f2f7;
+  border-radius: 999px;
+}
+
+.business-order-filter[aria-pressed="true"] .business-order-filter-count {
+  background: #dff5ec;
+}
+
+.business-order-filter-empty {
+  margin: 0;
+  padding: 16px 18px;
+  color: var(--biz-muted);
+  font-size: 0.88rem;
+  text-align: center;
+  background: var(--biz-surface);
+  border: 1px dashed var(--biz-border);
+  border-radius: 14px;
+}
+
+/* Compact order rows */
+
+.business-request-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .business-request-card {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(140px, 0.7fr) auto;
+  align-items: center;
   gap: 12px;
-  padding: 20px;
+  padding: 12px 14px;
   background: var(--biz-surface);
   border: 1px solid var(--biz-border);
-  border-radius: 20px;
-  box-shadow: 0 12px 28px rgb(36 61 50 / 9%);
+  border-radius: 14px;
+  box-shadow: 0 6px 16px rgb(36 61 50 / 6%);
 }
 
-.business-request-head {
+.business-request-main {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.business-request-title-group {
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
 }
 
-.business-request-head h3 {
-  margin: 0 0 4px;
+.business-request-main h3 {
+  margin: 0;
+  overflow: hidden;
   color: var(--biz-navy);
-  font-size: 1.05rem;
+  font-size: 1rem;
   font-weight: 700;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.business-request-flags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.business-request-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.business-request-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 6px 10px;
+  color: var(--biz-navy);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+  background: transparent;
+  border: 1px solid var(--biz-border);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.business-request-toggle:hover {
+  background: #eaf4ef;
+}
+
+/* The details stay in the DOM so screen readers and text queries still find
+   them; only the row's visual height is collapsed. */
+.business-request-details {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  grid-column: 1 / -1;
+  padding-top: 10px;
+  border-top: 1px solid var(--biz-border);
+}
+
+.business-request-card[data-collapsed="true"] .business-request-details {
+  display: none;
 }
 
 .business-request-method {
@@ -612,19 +725,13 @@
   border-radius: 999px;
 }
 
-.business-request-body {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
 .business-request-meta {
   display: flex;
   align-items: center;
   gap: 7px;
   margin: 0;
   color: var(--biz-muted);
-  font-size: 0.85rem;
+  font-size: 0.82rem;
 }
 
 .business-request-meta i {
@@ -665,7 +772,7 @@
 }
 
 .business-request-status {
-  align-self: flex-start;
+  align-self: center;
   padding: 4px 10px;
   font-size: 0.74rem;
   font-weight: 700;
@@ -709,16 +816,30 @@
 
 .business-request-actions .business-request-action,
 .business-request-actions .business-button {
-  flex: 1;
-  min-height: 42px;
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 0.85rem;
 }
 
 .business-body {
   display: grid;
-  grid-template-columns: minmax(0, 2.1fr) minmax(320px, 0.9fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: 26px;
   margin-top: 28px;
+}
+
+/* Orders view: the order console beside the pickup-location card. */
+.business-orders-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 340px);
+  align-items: start;
+  gap: 22px;
+  margin-top: 20px;
+}
+
+.business-orders-layout .business-requests {
+  margin-top: 0;
 }
 
 .business-listings {
@@ -1297,13 +1418,15 @@
 
 .business-location-map {
   position: relative;
+  height: 240px;
   margin: 14px 0;
   overflow: hidden;
   border-radius: 14px;
 }
 
-/* Leaflet's panes use z-index 200-800, so the map canvas must form its own
-   stacking context or it paints over (and swallows clicks from) the trigger. */
+/* Mapbox's canvas is a transformed element, so the preview map forms its own
+   stacking context rather than painting over the transparent trigger that
+   covers it. */
 .business-location-map .delivery-map-canvas {
   position: relative;
   z-index: 0;
@@ -1313,34 +1436,12 @@
   position: absolute;
   inset: 0;
   z-index: 3;
-  display: flex;
-  align-items: flex-end;
-  justify-content: flex-end;
-  padding: 10px;
+  padding: 0;
   font: inherit;
   cursor: pointer;
   background: transparent;
   border: 0;
   border-radius: inherit;
-}
-
-.business-map-trigger-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 11px;
-  color: var(--biz-teal);
-  font-size: 0.78rem;
-  font-weight: 700;
-  background: rgb(255 255 255 / 92%);
-  border: 1px solid var(--biz-border);
-  border-radius: 10px;
-  box-shadow: 0 6px 16px rgb(12 40 33 / 18%);
-}
-
-.business-map-trigger:hover .business-map-trigger-hint {
-  color: #0f6b4f;
-  background: #eafaf3;
 }
 
 .business-map-trigger:focus-visible {
@@ -1425,26 +1526,45 @@
 }
 
 .business-map-fullscreen-body {
-  flex: 1;
+  display: flex;
+  flex: 1 1 auto;
   min-height: 0;
 }
 
 .business-map-fullscreen-map {
+  display: flex;
+  flex: 1 1 auto;
   height: 100%;
-  min-height: 0;
+  min-width: 0;
+  /* A real height at every viewport: the dialog body is often shorter than
+     320px, and a percentage chain alone leaves the canvas nothing to fill. */
+  min-height: min(320px, 55vh);
 }
 
+/* The map is a stack of percentage-width boxes, so as a flex item its
+   max-content width is zero: without growing it, Mapbox measured and painted
+   into a 0px-wide canvas and the dialog showed only white. */
 .business-map-fullscreen-map .map-panel,
 .business-map-fullscreen-map .delivery-map,
 .business-map-fullscreen-map .delivery-map-canvas {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
   height: 100%;
-  min-height: 0;
+  min-height: min(320px, 55vh);
   margin: 0;
   border-radius: 0;
 }
 
 .business-map-fullscreen-map .map-panel {
-  --map-panel-height: 100%;
+  --map-panel-height: min(320px, 55vh);
+}
+
+/* Mapbox pins its zoom buttons to the top-right corner of the canvas: keep
+   that 40x80 area above the canvas and its markers. Nothing in this chain sets
+   pointer-events or clips it. */
+.business-map-fullscreen-map .mapboxgl-ctrl-top-right {
+  z-index: 4;
 }
 
 .business-location-map-empty {
@@ -2089,6 +2209,23 @@
   .business-body {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .business-orders-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .business-request-card {
+    gap: 10px;
+  }
+
+  .business-request-flags,
+  .business-request-row-actions {
+    justify-content: flex-start;
+  }
+
+  .business-requests .courier-tracking-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 900px) {
@@ -2312,6 +2449,45 @@
     transform: none;
   }
 }
+
+/* Two-line rows once the three columns no longer fit. */
+@media (max-width: 900px) {
+  .business-request-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+
+  .business-request-flags {
+    grid-column: 2;
+    grid-row: 1;
+    justify-content: flex-end;
+  }
+
+  .business-request-row-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+}
+
+/* Full-width actions on a phone. */
+@media (max-width: 640px) {
+  .business-request-row-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .business-request-actions {
+    flex-direction: column;
+  }
+
+  .business-request-actions .business-request-action,
+  .business-request-actions .business-button,
+  .business-request-toggle {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
 /* US47: Responsive business dashboard */
 
 .business-request-grid {

@@ -132,6 +132,50 @@ describe("AccountMenu rows", () => {
   });
 });
 
+describe("AccountMenu orders row", () => {
+  it("shows My orders for a recipient and navigates to the orders page", async () => {
+    const user = userEvent.setup();
+    const { onNavigate, onClose } = renderMenu({
+      profile: RECIPIENT_PROFILE,
+      role: "recipient",
+    });
+
+    const dialog = screen.getByRole("dialog", { name: "Iris Park" });
+    const orders = within(dialog).getByRole("button", { name: /my orders/i });
+
+    await user.click(orders);
+
+    expect(onNavigate).toHaveBeenCalledWith("my-requests");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps logout last on the menu for a recipient", () => {
+    renderMenu({ profile: RECIPIENT_PROFILE, role: "recipient" });
+
+    const dialog = screen.getByRole("dialog", { name: "Iris Park" });
+    const rows = Array.from(dialog.querySelectorAll(".account-menu-row"));
+    const labels = rows.map((row) => row.textContent);
+    const buttons = within(dialog).getAllByRole("button");
+
+    expect(labels[0]).toContain("My orders");
+    expect(labels[1]).toContain("Settings");
+    expect(buttons[buttons.length - 1]).toHaveTextContent("Log Out");
+  });
+
+  it("hides My orders for business and volunteer accounts", () => {
+    renderMenu();
+    expect(
+      screen.queryByRole("button", { name: /my orders/i }),
+    ).not.toBeInTheDocument();
+
+    cleanup();
+    renderMenu({ profile: VOLUNTEER_PROFILE, role: "volunteer" });
+    expect(
+      screen.queryByRole("button", { name: /my orders/i }),
+    ).not.toBeInTheDocument();
+  });
+});
+
 describe("AccountMenu settings", () => {
   it("prefills the business form and saves only changed fields", async () => {
     const user = userEvent.setup();

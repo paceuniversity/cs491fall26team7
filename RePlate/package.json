@@ -16,7 +16,7 @@
     "bootstrap": "^5.3.8",
     "bootstrap-icons": "^1.13.2",
     "firebase": "^13.1.0",
-    "leaflet": "^1.9.4",
+    "mapbox-gl": "^3.36.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

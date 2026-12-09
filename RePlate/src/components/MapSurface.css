@@ -1,0 +1,54 @@
+/* Loading and failure panels for a lazily loaded map. They keep the map's own
+   height so nothing on the page jumps while the module downloads. */
+
+.map-surface-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 220px;
+  padding: 18px;
+  color: #60756a;
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-align: center;
+  background: #f1f7f4;
+  border: 1px dashed #b9d6cb;
+  border-radius: 18px;
+}
+
+.map-surface-fallback p {
+  margin: 0;
+}
+
+.map-surface-fallback--error {
+  background: #fff7f6;
+  border-color: #efcbc8;
+}
+
+.map-surface-fallback--error p {
+  color: #8a302c;
+}
+
+.map-surface-fallback button {
+  min-height: 38px;
+  padding: 8px 16px;
+  color: #0a647d;
+  font: inherit;
+  font-weight: 700;
+  background: #ffffff;
+  border: 1px solid #b9d6cb;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.map-surface-fallback button:hover {
+  background: #eafaf3;
+  border-color: #17c59c;
+}
+
+.map-surface-fallback button:focus-visible {
+  outline: 3px solid #8eae92;
+  outline-offset: 2px;
+}

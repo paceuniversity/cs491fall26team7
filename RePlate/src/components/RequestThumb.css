@@ -1,0 +1,69 @@
+/* Shared order photo slot. The box keeps its size whether or not there is a
+   picture, so a list of orders never jumps as photos arrive. */
+
+.request-thumb {
+  width: 88px;
+  height: 88px;
+  flex: 0 0 auto;
+  object-fit: cover;
+  border: 1px solid #e2ebe7;
+  border-radius: 14px;
+  background: #f1f8f6;
+}
+
+.request-thumb--placeholder {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #17c59c;
+  font-size: 1.75rem;
+  background: #e8f3ef;
+}
+
+/* Shown while the listing photo is still being read. It sits in the same box as
+   the placeholder and the photo, so the card never moves when the image lands. */
+.request-thumb--skeleton {
+  display: inline-flex;
+  overflow: hidden;
+  border-color: #e2ebe7;
+  background-color: #e8f3ef;
+  background-image: linear-gradient(
+    100deg,
+    #eef4f2 30%,
+    #e3eeea 50%,
+    #eef4f2 70%
+  );
+  background-size: 200% 100%;
+  background-position: 0 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .request-thumb--skeleton {
+    animation: request-thumb-shimmer 1.4s ease-in-out infinite;
+  }
+
+  @keyframes request-thumb-shimmer {
+    from {
+      background-position: 200% 0;
+    }
+
+    to {
+      background-position: -200% 0;
+    }
+  }
+}
+
+/* A reader who asked for calm gets a plain fill: no sweep, no animation. */
+@media (prefers-reduced-motion: reduce) {
+  .request-thumb--skeleton {
+    animation: none;
+    background-image: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .request-thumb {
+    width: 72px;
+    height: 72px;
+  }
+}

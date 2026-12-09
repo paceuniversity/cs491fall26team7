@@ -5,6 +5,7 @@ import {
   cancelRequest,
   completePickupRequest,
   createFoodRequest,
+  deliveryDocumentFor,
   respondToRequest,
   subscribeBusinessRequests,
   subscribeRecipientRequests,
@@ -67,6 +68,7 @@ const LISTING = {
   noAllergens: false,
   preparedDate: "2026-12-07",
   handlingNotes: "Keep refrigerated",
+  image: "data:image/png;base64,abc",
 };
 
 const NOW = new Date("2026-12-07T17:30:00");
@@ -138,6 +140,7 @@ describe("createFoodRequest", () => {
       method: "pickup",
       status: "pending",
       source: "replate",
+      image: "data:image/png;base64,abc",
       createdAt: "timestamp",
       updatedAt: "timestamp",
     });
@@ -147,6 +150,7 @@ describe("createFoodRequest", () => {
       id: "foodRequests-generated",
       quantity: 2,
       status: "pending",
+      image: "data:image/png;base64,abc",
     });
     expect(createNotification).not.toHaveBeenCalled();
   });
@@ -459,6 +463,7 @@ describe("advanceBusinessStatus", () => {
       foodSummary: "Prepared sandwiches",
       quantity: 2,
       businessName: "Green Leaf Cafe",
+      businessId: "business-1",
       pickupAddress: "12 Main St",
       pickupArea: "10010",
       pickupWindowStart: "2026-12-07T17:00",
@@ -484,6 +489,40 @@ describe("advanceBusinessStatus", () => {
       "awaiting_volunteer",
       { dedupeKey: "request-2_awaiting_volunteer" },
     );
+  });
+
+  it("carries the food photo onto the delivery document", async () => {
+    const transaction = mockTransaction({
+      "foodRequests/request-2": {
+        ...ACCEPTED_DELIVERY,
+        image: "data:image/png;base64,abc",
+      },
+    });
+
+    await advanceBusinessStatus("request-2", "business-1", "ready");
+
+    const [, delivery] = transaction.set.mock.calls[0];
+    expect(delivery.image).toBe("data:image/png;base64,abc");
+  });
+
+  it("adds no photo key when the request has no image", async () => {
+    const transaction = mockTransaction({
+      "foodRequests/request-2": { ...ACCEPTED_DELIVERY },
+    });
+
+    await advanceBusinessStatus("request-2", "business-1", "ready");
+
+    const [, delivery] = transaction.set.mock.calls[0];
+    expect(delivery).not.toHaveProperty("image");
+  });
+
+  it("defaults the business link when the request has no businessId", () => {
+    const delivery = deliveryDocumentFor("request-2", {
+      ...ACCEPTED_DELIVERY,
+      businessId: undefined,
+    });
+
+    expect(delivery.businessId).toBe("");
   });
 
   it("keeps a pickup request ready and creates no delivery document", async () => {

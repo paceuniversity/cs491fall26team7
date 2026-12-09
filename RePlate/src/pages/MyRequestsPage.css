@@ -1,0 +1,489 @@
+/* My Requests page. All classes are my-request- / my-requests- prefixed. */
+
+.my-requests-page {
+  --my-teal: #17c59c;
+  --my-deep: #0f766e;
+  --my-green: #376f5b;
+  --my-ink: #12322a;
+  --my-muted: #546a60;
+  --my-border: #cfe1da;
+  --my-soft: #f1f8f6;
+
+  width: min(1240px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 24px 0 110px;
+  color: var(--my-ink);
+}
+
+/* Top row: the same logo + account circle the other recipient pages use. */
+.my-requests-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px 24px;
+  margin-bottom: 16px;
+  padding: 16px 22px;
+  background: #ffffff;
+  border: 1px solid var(--my-border);
+  border-radius: 20px;
+  box-shadow: 0 8px 24px rgb(36 61 50 / 8%);
+}
+
+.my-requests-header .replate-logo {
+  flex-shrink: 0;
+  font-size: 26px;
+}
+
+/* Page intro: title, one muted line, and the two totals as chips that line up
+   with the segmented control below. */
+.my-requests-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin: 4px 2px 14px;
+}
+
+.my-requests-intro-text h1 {
+  margin: 0 0 4px;
+  color: var(--my-ink);
+  font-size: clamp(1.6rem, 3vw, 2.1rem);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.my-requests-intro-text p {
+  margin: 0;
+  color: var(--my-muted);
+  font-size: 0.92rem;
+}
+
+.my-requests-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.my-requests-stat {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 14px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.my-requests-stat--active {
+  color: #053f36;
+  background: #d8f7ec;
+  border: 1px solid #a9e8d3;
+}
+
+.my-requests-stat--completed {
+  color: #eaf6f0;
+  background: var(--my-green);
+  border: 1px solid var(--my-green);
+}
+
+.my-requests-account {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 46px;
+  height: 46px;
+  margin-left: auto;
+  color: var(--my-teal);
+  font-size: 26px;
+  background: #e8f3ef;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background 160ms ease, transform 160ms ease;
+}
+
+.my-requests-account:hover {
+  background: #d4eee5;
+  transform: scale(1.05);
+}
+
+.my-requests-account:focus-visible {
+  outline: 3px solid #8eae92;
+  outline-offset: 2px;
+}
+
+/* Tabs */
+
+/* Segmented control: one track, one filled segment. */
+.my-requests-tablist {
+  display: flex;
+  gap: 4px;
+  padding: 5px;
+  margin-bottom: 16px;
+  background: #eef6f1;
+  border: 1px solid var(--my-border);
+  border-radius: 999px;
+}
+
+.my-requests-tab {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 8px 16px;
+  color: var(--my-muted);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.my-requests-tab:hover {
+  color: var(--my-deep);
+  background: #e8f3ef;
+}
+
+.my-requests-tab--selected,
+.my-requests-tab--selected:hover {
+  color: #ffffff;
+  background: var(--my-deep);
+  border-color: var(--my-deep);
+  box-shadow: 0 6px 16px rgb(15 118 110 / 22%);
+}
+
+.my-requests-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  color: var(--my-deep);
+  font-size: 0.74rem;
+  font-weight: 800;
+  background: #e8f3ef;
+  border-radius: 999px;
+}
+
+.my-requests-tab--selected .my-requests-tab-count {
+  color: #053f36;
+  background: #d8f7ec;
+}
+
+.my-requests-count {
+  margin: 0 0 14px;
+  color: var(--my-muted);
+  font-size: 0.86rem;
+}
+
+/* Cards */
+
+.my-requests-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.my-request-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+  background: #ffffff;
+  border: 1px solid var(--my-border);
+  border-radius: 18px;
+  box-shadow: 0 10px 26px rgb(18 50 42 / 8%);
+}
+
+.my-request-card--interactive {
+  cursor: pointer;
+  transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.my-request-card--interactive:hover {
+  border-color: var(--my-teal);
+  transform: translateY(-1px);
+  box-shadow: 0 14px 30px rgb(18 50 42 / 12%);
+}
+
+.my-request-card--interactive:focus-visible {
+  outline: 3px solid #8eae92;
+  outline-offset: 3px;
+}
+
+/* Layout only: the photo slot itself (size, radius, placeholder) comes from
+   components/RequestThumb.css, this stretches it across the card. */
+.my-request-card .my-request-thumb {
+  width: 100%;
+  height: 132px;
+}
+
+.my-request-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.my-request-head h3 {
+  margin: 0;
+  color: var(--my-ink);
+  font-size: 1.02rem;
+  font-weight: 700;
+}
+
+.my-request-business {
+  margin: 0;
+  color: var(--my-deep);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.my-request-meta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: var(--my-muted);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.my-request-meta i {
+  color: var(--my-teal);
+  font-size: 0.95rem;
+}
+
+.my-request-volunteer {
+  font-weight: 600;
+}
+
+/* Status pills */
+
+.my-request-status {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+  border-radius: 999px;
+}
+
+.my-request-status--pending {
+  color: #8a5a00;
+  background: #fff8e6;
+  border: 1px solid #f0d58c;
+}
+
+.my-request-status--progress {
+  color: #0f6b4f;
+  background: #eafaf3;
+  border: 1px solid var(--my-teal);
+}
+
+.my-request-status--ok {
+  color: #1f5c46;
+  background: #eaf7f1;
+  border: 1px solid #cfe9dd;
+}
+
+.my-request-status--muted {
+  color: #60756a;
+  background: #f1f7f4;
+  border: 1px solid var(--my-border);
+}
+
+/* Progress tracker */
+
+.my-request-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px 0 0;
+  padding: 12px 0 0;
+  list-style: none;
+  border-top: 1px solid var(--my-border);
+}
+
+.my-request-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.my-request-step-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  color: #ffffff;
+  font-size: 0.7rem;
+  background: #e2ebe7;
+  border: 2px solid #e2ebe7;
+  border-radius: 999px;
+}
+
+.my-request-step--done .my-request-step-dot {
+  background: var(--my-teal);
+  border-color: var(--my-teal);
+}
+
+.my-request-step--current .my-request-step-dot {
+  background: #ffffff;
+  border-color: var(--my-teal);
+  box-shadow: 0 0 0 3px rgb(23 197 156 / 18%);
+}
+
+/* A finished order leaves its last step current, and that dot now carries a
+   tick too: the white dot would otherwise inherit white and hide it. */
+.my-request-step--current .my-request-step-dot {
+  color: var(--my-teal);
+}
+
+.my-request-step-label {
+  color: var(--my-muted);
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
+.my-request-step--done .my-request-step-label {
+  color: var(--my-green);
+}
+
+.my-request-step--current .my-request-step-label {
+  color: var(--my-ink);
+  font-weight: 700;
+}
+
+/* Actions */
+
+.my-request-error {
+  margin: 0;
+  color: #8a302c;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+/* Explains why an in-progress card no longer offers a cancel action. */
+.my-request-locked {
+  margin: 0;
+  color: var(--my-muted);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.my-request-cancel {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 8px 14px;
+  color: #8a302c;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  background: #fff7f6;
+  border: 1px solid #efcbc8;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.18s ease;
+}
+
+.my-request-cancel:hover:not(:disabled) {
+  background: #fdeceb;
+}
+
+.my-request-cancel:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+@media (max-width: 640px) {
+  .my-requests-page {
+    width: calc(100% - 24px);
+    padding-top: 16px;
+  }
+
+  .my-requests-tablist {
+    gap: 3px;
+  }
+
+  .my-requests-tab {
+    min-height: 38px;
+    gap: 5px;
+    padding: 6px 8px;
+    font-size: 0.8rem;
+  }
+
+  .my-requests-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .my-request-card .my-request-thumb {
+    height: 116px;
+  }
+
+  .my-request-progress {
+    flex-direction: column;
+  }
+}
+
+/* Horizontal tracker with connecting lines once there is room. */
+
+@media (min-width: 640px) {
+  .my-request-progress {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px 0;
+    padding-top: 14px;
+  }
+
+  .my-request-step {
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    position: relative;
+    padding-right: 10px;
+  }
+
+  .my-request-step:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: 9px;
+    left: 22px;
+    right: 6px;
+    height: 2px;
+    background: #e2ebe7;
+  }
+
+  .my-request-step--done:not(:last-child)::after {
+    background: var(--my-teal);
+  }
+
+  .my-request-step-label {
+    font-size: 0.74rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .my-requests-page button {
+    transition: none;
+  }
+
+  .my-requests-primary:hover {
+    transform: none;
+  }
+}

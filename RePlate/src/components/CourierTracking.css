@@ -1,0 +1,191 @@
+/* Live courier strip for the business dashboard: one card per delivery a
+   volunteer is currently handling. Everything else about the order stays in the
+   delivery sections of the dashboard. */
+
+.courier-tracking {
+  --courier-navy: var(--biz-navy, #0a647d);
+  --courier-teal: var(--biz-teal, #17c59c);
+  --courier-deep: #0f766e;
+  --courier-green: var(--biz-green, #376f5b);
+  --courier-ink: var(--biz-ink, #243d32);
+  --courier-muted: var(--biz-muted, #60756a);
+  --courier-border: var(--biz-border, #cfe1da);
+  --courier-surface: var(--biz-surface, #ffffff);
+  --courier-soft: var(--biz-soft, #f1f7f4);
+
+  padding: 18px 20px 20px;
+  color: var(--courier-ink);
+  text-align: left;
+  background: var(--courier-surface);
+  border: 1px solid var(--courier-border);
+  border-radius: 22px;
+  box-shadow: 0 8px 24px rgb(36 61 50 / 8%);
+}
+
+/* Header: the title plus how many deliveries are live right now. */
+
+.courier-tracking-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin-bottom: 16px;
+}
+
+.courier-tracking-title {
+  margin: 0;
+  color: var(--courier-ink);
+  font-size: 1.3rem;
+  letter-spacing: -0.01em;
+}
+
+.courier-tracking-count {
+  min-width: 26px;
+  padding: 3px 9px;
+  color: var(--courier-navy);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-align: center;
+  background: #e7f2f7;
+  border: 1px solid #c9e0ea;
+  border-radius: 999px;
+}
+
+/* Cards: as many per row as fit, one column on a narrow screen. */
+
+.courier-tracking-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.courier-tracking-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px;
+  background: var(--courier-soft);
+  border: 1px solid var(--courier-border);
+  border-radius: 18px;
+}
+
+.courier-tracking-card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* The photo keeps its exact box while the names wrap beside it. */
+.courier-tracking-thumb {
+  flex-shrink: 0;
+  border-radius: 14px;
+}
+
+.courier-tracking-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+/* Two-line clamps keep a long food name from growing the card. */
+.courier-tracking-food {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--courier-ink);
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.25;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.courier-tracking-servings {
+  margin: 0;
+  color: var(--courier-muted);
+  font-size: 0.85rem;
+  line-height: 1.3;
+}
+
+.courier-tracking-driver {
+  margin: 0;
+  overflow: hidden;
+  color: var(--courier-muted);
+  font-size: 0.84rem;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Where the delivery is right now: the one line worth a colour. */
+.courier-tracking-status {
+  margin: 0;
+  color: var(--courier-deep);
+  font-size: 0.9rem;
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+}
+
+.courier-tracking-eta {
+  margin: 0;
+  color: var(--courier-green);
+  font-size: 0.84rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+/* Muted helper lines: no shared location yet, or no pins to draw at all. */
+.courier-tracking-note {
+  margin: 0;
+  color: var(--courier-muted);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+/* The map is a preview inside the card, so the shared canvas is shortened. */
+.courier-tracking-map {
+  min-width: 0;
+}
+
+.courier-tracking-map .delivery-map {
+  margin: 0;
+}
+
+.courier-tracking .delivery-map-canvas {
+  height: 220px;
+  min-height: 220px;
+  border-radius: 14px;
+}
+
+@media (max-width: 640px) {
+  .courier-tracking {
+    padding: 16px;
+  }
+
+  .courier-tracking-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* A card may fade in, and nothing else moves. */
+@media (prefers-reduced-motion: no-preference) {
+  .courier-tracking-card {
+    animation: courier-tracking-fade 200ms ease-out both;
+  }
+}
+
+@keyframes courier-tracking-fade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}

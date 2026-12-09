@@ -74,7 +74,9 @@ async function notifyQuietly(recipientId, requestId, status, options) {
   }
 }
 
-function deliveryDocumentFor(requestId, request) {
+// Exported so the canonical delivery shape can be asserted directly: the
+// fallbacks below are not reachable through the transaction that writes it.
+export function deliveryDocumentFor(requestId, request) {
   const document = {
     status: DELIVERY_STATUS.AVAILABLE,
     volunteerId: null,
@@ -84,6 +86,8 @@ function deliveryDocumentFor(requestId, request) {
     foodSummary: request.foodName ?? "",
     quantity: Number(request.quantity) || 0,
     businessName: request.businessName ?? "",
+    // The business link keeps its own deliveries a single equality filter away.
+    businessId: request.businessId ?? "",
     pickupAddress: request.pickupAddress ?? "",
     pickupArea: request.pickupArea ?? "",
     deliveryAddress: request.deliveryAddress ?? "",
@@ -101,6 +105,11 @@ function deliveryDocumentFor(requestId, request) {
   if (request.deliveryLocation && typeof request.deliveryLocation === "object") {
     document.deliveryLocation = { ...request.deliveryLocation };
   }
+
+  // Volunteers see the same photo the recipient does; requests created before
+  // the image field existed simply carry none.
+  const image = typeof request.image === "string" ? request.image.trim() : "";
+  if (image) document.image = image;
 
   return document;
 }

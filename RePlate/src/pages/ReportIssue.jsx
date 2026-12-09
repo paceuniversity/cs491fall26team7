@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "../firebase";
+import { reportCategoriesFor } from "../domain/reportCategories";
 import "./ReportIssue.css";
 
 function ReportIssue({ profile, setPage }) {
@@ -12,6 +13,10 @@ function ReportIssue({ profile, setPage }) {
   const [success, setSuccess] = useState("");
 
   const allowedRoles = ["recipient", "business", "volunteer"];
+  const categories = reportCategoriesFor(profile?.role);
+  const selectedCategory = categories.some((option) => option.id === category)
+    ? category
+    : "";
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -105,17 +110,16 @@ function ReportIssue({ profile, setPage }) {
 
         <select
           id="category"
-          value={category}
+          value={selectedCategory}
           onChange={(e) => setCategory(e.target.value)}
           required
         >
           <option value="">Select a category</option>
-          <option value="theft">Theft or Missing Food</option>
-          <option value="misuse">Misuse or Misconduct</option>
-          <option value="food_safety">Food Safety Concern</option>
-          <option value="delivery">Delivery Concern</option>
-          <option value="inaccurate_listing">Inaccurate Listing</option>
-          <option value="other">Other</option>
+          {categories.map((option) => (
+            <option key={option.id} value={option.id} title={option.description}>
+              {option.label}
+            </option>
+          ))}
         </select>
 
         <label htmlFor="referenceId">

@@ -1,29 +1,28 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   DELIVERY_STATUS,
   deliveryStatusLabel,
   getDropoffCoordinates,
-  getNextDeliveryStatus,
   getPickupCoordinates,
-  hasKnownArea,
   isApprovedVolunteer,
 } from "../domain/delivery";
+import { publicRecipientLabel } from "../domain/volunteerJourney";
 import {
   acceptDeliveryRequest,
   getAssignedDeliveries,
   getAvailableDeliveryOpportunities,
   getCompletedDeliveries,
-  updateDeliveryStatus,
 } from "../services/deliveryService";
 import "./VolunteerDeliveries.css";
 import AccountMenu from "../components/AccountMenu";
+import DeliveryPreviewSummary from "../components/DeliveryPreviewSummary";
+import RePlateLogo from "../components/RePlateLogo";
+import useVolunteerLocation from "../hooks/useVolunteerLocation";
 import { auth } from "../firebase";
 
 // Leaflet only loads when a card actually has coordinates, so the map bundle
 // never reaches jsdom or users whose deliveries have no pin data.
-const DeliveryRouteMap = lazy(() =>
-  import("../components/DeliveryRouteMap.jsx"),
-);
+import MapSurface from "../components/MapSurface";
 
 const PROGRESS_STEPS = [
   { status: DELIVERY_STATUS.ACCEPTED, label: "Accepted" },
@@ -67,24 +66,6 @@ function descriptionOf(delivery) {
   return typeof description === "string" ? description.trim() : "";
 }
 
-// Explains why a delivery with no area data reached this volunteer's list.
-function DeliveryAreaNote({ delivery }) {
-  if (hasKnownArea(delivery)) return null;
-
-  return (
-    <p className="delivery-area-note">
-      <i className="bi bi-info-circle" aria-hidden="true"></i>
-      <span>Area not specified</span>
-    </p>
-  );
-}
-
-function buildDirectionsUrl(pickupAddress, dropoffAddress) {
-  if (!pickupAddress || !dropoffAddress) return "";
-
-  return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(pickupAddress)}&destination=${encodeURIComponent(dropoffAddress)}`;
-}
-
 function DeliveryProgress({ status }) {
   const currentIndex = PROGRESS_STEPS.findIndex((step) => step.status === status);
 
@@ -116,11 +97,17 @@ function DeliveryProgress({ status }) {
   );
 }
 
-function DeliveryRoute({ delivery }) {
+function DeliveryRoute({ delivery, preview = false }) {
   const businessName = businessNameOf(delivery);
   const pickupAddress = pickupAddressOf(delivery);
   const dropoffAddress = dropoffAddressOf(delivery);
-  const directionsUrl = buildDirectionsUrl(pickupAddress, dropoffAddress);
+  const recipientName =
+    typeof delivery.recipientName === "string" ? delivery.recipientName.trim() : "";
+  // Before acceptance a volunteer may only see where the food is going at the
+  // level of the delivery area.
+  const dropoffValue = preview
+    ? publicRecipientLabel(delivery)
+    : dropoffAddress || "Not provided";
 
   return (
     <div className="delivery-route">
@@ -145,28 +132,23 @@ function DeliveryRoute({ delivery }) {
           <i className="bi bi-geo-alt"></i>
         </span>
         <div className="delivery-stop-body">
-          <p className="delivery-stop-label">Drop-off</p>
-          <p className="delivery-stop-value">
-            {dropoffAddress || "Not provided"}
+          <p className="delivery-stop-label">
+            {preview ? "Delivery area" : "Drop-off"}
           </p>
+          <p className="delivery-stop-value">{dropoffValue}</p>
+          {!preview && recipientName && (
+            <p className="delivery-stop-sub">{recipientName}</p>
+          )}
         </div>
       </div>
 
-      {directionsUrl && (
-        <a
-          className="delivery-directions"
-          href={directionsUrl}
-          target="_blank"
-          rel="noreferrer"
-        >
-          <i className="bi bi-box-arrow-up-right" aria-hidden="true"></i>
-          Open in Maps
-        </a>
-      )}
     </div>
   );
 }
 
+// The preview map on an available delivery: two labelled pins and a crescent
+// fallback when routing cannot answer. The recipient pin never carries a name
+// or a street before the volunteer has accepted.
 function DeliveryMap({ delivery }) {
   const pickup = getPickupCoordinates(delivery);
   const dropoff = getDropoffCoordinates(delivery);
@@ -174,17 +156,26 @@ function DeliveryMap({ delivery }) {
   if (!pickup && !dropoff) return null;
 
   return (
-    <Suspense fallback={null}>
-      <DeliveryRouteMap
-        pickup={pickup}
-        dropoff={dropoff}
-        title={`Delivery route for ${delivery.foodSummary || "this delivery"}`}
-      />
-    </Suspense>
+    <MapSurface
+      pickup={pickup}
+      dropoff={dropoff}
+      pickupLabel="Pickup"
+      dropoffLabel="Drop-off"
+      variant="minimal"
+      compact
+      arcFallback
+      arcStyle="dashed"
+      zoom={14}
+      title={`Delivery route for ${delivery.foodSummary || "this delivery"}`}
+    />
   );
 }
 
-export default function VolunteerDeliveries({ profile, onNavigate = () => {} }) {
+export default function VolunteerDeliveries({
+  profile,
+  onNavigate = () => {},
+  onOpenNavigation = () => {},
+}) {
   const [opportunities, setOpportunities] = useState([]);
   const [assignedDeliveries, setAssignedDeliveries] = useState([]);
   const [completedDeliveries, setCompletedDeliveries] = useState([]);
@@ -192,13 +183,21 @@ export default function VolunteerDeliveries({ profile, onNavigate = () => {} }) 
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [acceptingId, setAcceptingId] = useState("");
-  const [updatingId, setUpdatingId] = useState("");
   const [refreshCount, setRefreshCount] = useState(0);
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
 
   const userId = profile?.uid;
   const role = profile?.role;
   const approvalStatus = profile?.status;
+
+  // Tracking starts the moment a delivery lands in this list, so the first fix
+  // exists before the volunteer opens the navigation page (or as they do).
+  const trackedDelivery = assignedDeliveries[0] ?? null;
+  useVolunteerLocation({
+    enabled: Boolean(trackedDelivery),
+    deliveryId: trackedDelivery?.id ?? "",
+    userId,
+  });
   const volunteerArea = profile?.area ?? "";
   const volunteerName = profile?.name?.trim() ?? "";
   const firstName = volunteerName ? volunteerName.split(/\s+/)[0] : "volunteer";
@@ -273,58 +272,6 @@ export default function VolunteerDeliveries({ profile, onNavigate = () => {} }) 
     }
   }
 
-  async function handleStatusUpdate(delivery) {
-    const nextStatus = getNextDeliveryStatus(delivery.status);
-    if (!nextStatus) return;
-
-    setUpdatingId(delivery.id);
-    setError("");
-    setMessage("");
-
-    try {
-      const updatedDelivery = await updateDeliveryStatus(
-        delivery.id,
-        userId,
-        nextStatus,
-      );
-
-      if (nextStatus === DELIVERY_STATUS.DELIVERED) {
-        setAssignedDeliveries((currentDeliveries) =>
-          currentDeliveries.filter(
-            (assignedDelivery) => assignedDelivery.id !== delivery.id,
-          ),
-        );
-        setCompletedDeliveries((currentCompleted) => [
-          updatedDelivery,
-          ...currentCompleted.filter(
-            (completedDelivery) => completedDelivery.id !== delivery.id,
-          ),
-        ]);
-        setMessage(
-          `${delivery.foodSummary || "The delivery"} is now delivered.`,
-        );
-      } else {
-        setAssignedDeliveries((currentDeliveries) =>
-          currentDeliveries.map((assignedDelivery) =>
-            assignedDelivery.id === delivery.id
-              ? updatedDelivery
-              : assignedDelivery,
-          ),
-        );
-        setMessage(
-          `${delivery.foodSummary || "The delivery"} is now ${deliveryStatusLabel(nextStatus).toLocaleLowerCase()}.`,
-        );
-      }
-    } catch (statusError) {
-      setError(
-        statusError.message ||
-          "The delivery status could not be updated. Refresh and try again.",
-      );
-    } finally {
-      setUpdatingId("");
-    }
-  }
-
   if (!profile || role !== "volunteer") {
     return (
       <main className="volunteer-deliveries">
@@ -355,6 +302,23 @@ export default function VolunteerDeliveries({ profile, onNavigate = () => {} }) 
 
   return (
     <main className="volunteer-deliveries">
+      <div className="delivery-topbar">
+        <RePlateLogo className="replate-logo--header" />
+
+        {profile && (
+          <button
+            type="button"
+            className="delivery-account-button"
+            aria-label="Account menu"
+            aria-haspopup="dialog"
+            aria-expanded={isAccountMenuOpen}
+            onClick={() => setIsAccountMenuOpen(true)}
+          >
+            <i className="bi bi-person-circle" aria-hidden="true"></i>
+          </button>
+        )}
+      </div>
+
       <header className="delivery-hero">
         <div className="delivery-hero-main">
           <p className="delivery-hero-eyebrow">RePlate volunteer</p>
@@ -384,16 +348,6 @@ export default function VolunteerDeliveries({ profile, onNavigate = () => {} }) 
           >
             <i className="bi bi-arrow-clockwise" aria-hidden="true"></i>
             {loading ? "Refreshing..." : "Refresh"}
-          </button>
-          <button
-            type="button"
-            className="delivery-account-button"
-            aria-label="Account menu"
-            aria-haspopup="dialog"
-            aria-expanded={isAccountMenuOpen}
-            onClick={() => setIsAccountMenuOpen(true)}
-          >
-            <i className="bi bi-person-circle" aria-hidden="true"></i>
           </button>
         </div>
       </header>
@@ -463,10 +417,9 @@ export default function VolunteerDeliveries({ profile, onNavigate = () => {} }) 
 
         <div className="delivery-grid">
           {assignedDeliveries.map((delivery) => {
-            const nextStatus = getNextDeliveryStatus(delivery.status);
-
             return (
               <article
+                id={`delivery-card-${delivery.id}`}
                 className="delivery-card delivery-card--assigned"
                 key={delivery.id}
               >
@@ -496,7 +449,9 @@ export default function VolunteerDeliveries({ profile, onNavigate = () => {} }) 
 
                 <DeliveryRoute delivery={delivery} />
 
-                <DeliveryAreaNote delivery={delivery} />
+                <DeliveryPreviewSummary delivery={delivery} />
+
+                <DeliveryMap delivery={delivery} />
 
                 <p className="delivery-time-row">
                   <i className="bi bi-clock-history" aria-hidden="true"></i>
@@ -525,24 +480,16 @@ export default function VolunteerDeliveries({ profile, onNavigate = () => {} }) 
                   </p>
                 )}
 
-                <DeliveryMap delivery={delivery} />
-
-                {nextStatus && (
-                  <div className="delivery-actions">
-                    <button
-                      type="button"
-                      className="delivery-primary"
-                      disabled={Boolean(updatingId)}
-                      onClick={() => handleStatusUpdate(delivery)}
-                    >
-                      {updatingId === delivery.id
-                        ? "Updating..."
-                        : nextStatus === DELIVERY_STATUS.PICKED_UP
-                          ? "Mark as picked up"
-                          : "Mark as delivered"}
-                    </button>
-                  </div>
-                )}
+                <div className="delivery-actions">
+                  <button
+                    type="button"
+                    className="delivery-primary"
+                    onClick={() => onOpenNavigation(delivery.id)}
+                  >
+                    <i className="bi bi-navigation-fill" aria-hidden="true"></i>
+                    Open navigation
+                  </button>
+                </div>
               </article>
             );
           })}
@@ -581,9 +528,9 @@ export default function VolunteerDeliveries({ profile, onNavigate = () => {} }) 
                   </p>
                 )}
 
-                <DeliveryRoute delivery={delivery} />
+                <DeliveryRoute delivery={delivery} preview />
 
-                <DeliveryAreaNote delivery={delivery} />
+                <DeliveryPreviewSummary delivery={delivery} />
 
                 <p className="delivery-time-row">
                   <i className="bi bi-clock-history" aria-hidden="true"></i>

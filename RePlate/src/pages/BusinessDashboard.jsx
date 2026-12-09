@@ -35,11 +35,14 @@ import CountdownBadge from "../components/CountdownBadge";
 import RePlateLogo from "../components/RePlateLogo";
 import AccountMenu from "../components/AccountMenu";
 import DonationConfirmations from "../components/DonationConfirmations";
+import NewOrderAlert from "../components/NewOrderAlert";
+import CourierTracking from "../components/CourierTracking";
 import useNow from "../hooks/useNow";
 import { PHASES, getListingPhase } from "../domain/listingLifecycle";
 import { buildRelistPayload, validateRelistWindow } from "../domain/relisting";
 import {
   REQUEST_STATUS,
+  groupRequestsByCategory,
   isDeliveryMethod,
   requestStatusLabel,
 } from "../domain/requests";
@@ -56,9 +59,7 @@ import {
 } from "../services/businessService";
 import "./BusinessDashboard.css";
 
-const DeliveryRouteMap = lazy(() =>
-  import("../components/DeliveryRouteMap.jsx"),
-);
+const MapSurface = lazy(() => import("../components/MapSurface.jsx"));
 
 // The listings panel is phase-derived: "active" covers upcoming, open and
 // unknown (missing/invalid pickup times), "expired" only covers ended windows.
@@ -66,6 +67,16 @@ const LISTING_TABS = Object.freeze([
   { id: "active", label: "Active" },
   { id: "expired", label: "Expired" },
 ]);
+// Order filters. "Completed" is the label for the closed bucket: the domain also
+// files declined orders there (requestCategory), so this chip is "finished", not
+// "successful" - the mapping itself is untouched.
+const ORDER_FILTERS = Object.freeze([
+  { id: "new", label: "New" },
+  { id: "active", label: "Active" },
+  { id: "completed", label: "Completed" },
+]);
+const FILTER_CHIP_ID = "business-order-filter-";
+
 const TAB_PANEL_ID = "business-listings-panel";
 const TAB_ID_PREFIX = "business-listing-tab-";
 
@@ -223,7 +234,13 @@ function coordinatesOf(location) {
     : null;
 }
 
-export default function BusinessDashboard({ onNavigate = () => {} }) {
+// One component, two views: the Orders tab is an order console, the Food
+// Listings tab is the listing manager. The shell (topbar, hero, stats, dialogs,
+// account menu) is shared; the two work areas are mutually exclusive.
+export default function BusinessDashboard({
+  onNavigate = () => {},
+  mode = "orders",
+}) {
   const user = auth.currentUser;
   const userId = user?.uid ?? "";
 
@@ -254,6 +271,11 @@ export default function BusinessDashboard({ onNavigate = () => {} }) {
   const [requestsError, setRequestsError] = useState("");
   const [requestBusyId, setRequestBusyId] = useState("");
   const [requestMessage, setRequestMessage] = useState("");
+  // Which order filter the business picked. Empty means "not chosen yet", so the
+  // default can follow the data (New while anything is waiting).
+  const [orderFilterChoice, setOrderFilterChoice] = useState("");
+  const [expandedRequestId, setExpandedRequestId] = useState("");
+  const requestsSectionRef = useRef(null);
   const [requestError, setRequestError] = useState("");
 
   const [isEditingLocation, setIsEditingLocation] = useState(false);
@@ -299,8 +321,6 @@ export default function BusinessDashboard({ onNavigate = () => {} }) {
   const heroAddress = [locationLines.line1, locationLines.line2]
     .filter(Boolean)
     .join(", ");
-  // Label the saved pin with the business identity when we have it, so both
-  // the preview and the large map name the place they are showing.
   const mapMarkerLabel =
     [businessName, heroAddress].filter(Boolean).join(" · ") ||
     "Pickup location";
@@ -605,6 +625,10 @@ export default function BusinessDashboard({ onNavigate = () => {} }) {
     };
   }, [isMapExpanded]);
 
+  function openExpandedMap() {
+    setIsMapExpanded(true);
+  }
+
   function resetListingForm() {
     setForm({ ...EMPTY_FORM });
     setSafety({ ...EMPTY_FOOD_SAFETY });
@@ -647,6 +671,42 @@ export default function BusinessDashboard({ onNavigate = () => {} }) {
       request.status !== REQUEST_STATUS.COMPLETED &&
       request.status !== REQUEST_STATUS.DELIVERED,
   ).length;
+
+  // One pass over the domain buckets: pending is the "new" work, the rest of the
+  // active bucket is in progress, and both closed buckets are finished.
+  const requestGroups = groupRequestsByCategory(requests);
+  const newRequests = requestGroups.active.filter(
+    (request) => request.status === REQUEST_STATUS.PENDING,
+  );
+  const inProgressRequests = requestGroups.active.filter(
+    (request) => request.status !== REQUEST_STATUS.PENDING,
+  );
+  const finishedRequests = [
+    ...requestGroups.completed,
+    ...requestGroups.cancelled,
+  ];
+  const orderCounts = {
+    new: newRequests.length,
+    active: inProgressRequests.length,
+    completed: finishedRequests.length,
+  };
+  const requestsByFilter = {
+    new: newRequests,
+    active: inProgressRequests,
+    completed: finishedRequests,
+  };
+  const orderFilter =
+    orderFilterChoice || (orderCounts.new > 0 ? "new" : "active");
+  const visibleRequests = requestsByFilter[orderFilter] ?? newRequests;
+  const orderFilterLabel =
+    ORDER_FILTERS.find((filter) => filter.id === orderFilter)?.label ?? "";
+
+  // Courier cards look their order up by id; one map keeps the lookup O(1) per
+  // delivery without re-creating objects for every card.
+  const requestById = useMemo(
+    () => new Map(requests.map((request) => [request.id, request])),
+    [requests],
+  );
 
   async function runRequestAction(request, successMessage, action) {
     if (!request?.id || requestBusyId) return;
@@ -696,6 +756,20 @@ export default function BusinessDashboard({ onNavigate = () => {} }) {
     return runRequestAction(request, "Pickup completed.", () =>
       completePickupRequest(request.id, userId),
     );
+  }
+
+  function toggleRequestDetails(requestId) {
+    setExpandedRequestId((current) => (current === requestId ? "" : requestId));
+  }
+
+  // "View orders" from the new-order alert: jump to the New filter and bring the
+  // orders section into view.
+  function handleViewOrders() {
+    setOrderFilterChoice("new");
+    const section = requestsSectionRef.current;
+    if (section && typeof section.scrollIntoView === "function") {
+      section.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
   }
 
   function openAccountMenu() {
@@ -1323,854 +1397,918 @@ export default function BusinessDashboard({ onNavigate = () => {} }) {
         </article>
       </section>
 
-      <section className="business-requests" aria-labelledby="business-requests-title">
-        <div className="business-section-head">
-          <h2 id="business-requests-title">Incoming requests</h2>
-          <span className="business-count-pill">
-            {activeRequestCount}
-            <span className="sr-only"> active requests</span>
-          </span>
-        </div>
-        <p className="business-section-sub">
-          Requests from recipients appear here. Accept or decline them, then mark
-          the food ready.
-        </p>
+      {mode === "orders" && (
+        <>
+          <NewOrderAlert
+            requests={requestsLoaded ? requests : undefined}
+            onViewOrders={handleViewOrders}
+          />
 
-        {requestMessage && (
-          <p className="business-status" role="status">
-            {requestMessage}
-          </p>
-        )}
-        {requestError && (
-          <p className="business-alert" role="alert">
-            {requestError}
-          </p>
-        )}
-        {requestsError && (
-          <p className="business-alert" role="alert">
-            {requestsError}
-          </p>
-        )}
-
-        {!requestsLoaded ? (
-          <p className="business-loading">Loading incoming requests...</p>
-        ) : requests.length === 0 ? (
-          <div className="business-empty">
-            <span className="business-empty-icon" aria-hidden="true">
-              <i className="bi bi-inbox"></i>
-            </span>
-            <h3>No requests yet</h3>
-            <p>When a recipient requests your food it shows up here.</p>
-          </div>
-        ) : (
-          <div className="business-request-grid">
-            {requests.map((request) => {
-              const isDelivery = isDeliveryMethod(request.method);
-              const isBusy = requestBusyId === request.id;
-              const hasVolunteer = Boolean(
-                request.volunteerName || request.volunteerId,
-              );
-              const missingDeliveryLocation =
-                isDelivery && !request.deliveryArea && !request.deliveryLocation;
-
-              return (
-                <article
-                  className="business-request-card"
-                  key={request.id}
-                  aria-labelledby={`request-title-${request.id}`}
-                >
-                  <div className="business-request-head">
-                    <div className="business-request-title-group">
-                      <h3 id={`request-title-${request.id}`}>
-                        {request.foodName || "Food request"}
-                      </h3>
-                      <p className="business-request-meta">
-                        {request.quantity}{" "}
-                        {request.quantity === 1 ? "serving" : "servings"} ·{" "}
-                        {request.recipientName || "Recipient"}
-                      </p>
-                    </div>
-                    <span className="business-request-method">
-                      <i
-                        className={`bi ${isDelivery ? "bi-truck" : "bi-bag"}`}
-                        aria-hidden="true"
-                      ></i>
-                      {isDelivery ? "Free delivery" : "Pickup"}
-                    </span>
-                  </div>
-
-                  <div className="business-request-body">
-                    <p className="business-request-meta">
-                      <i className="bi bi-clock" aria-hidden="true"></i>
-                      {formatPickupWindow(request)}
-                    </p>
-                    <p className="business-request-meta">
-                      <i className="bi bi-geo-alt" aria-hidden="true"></i>
-                      {request.pickupAddress ||
-                        request.pickupArea ||
-                        "Pickup address not set"}
-                    </p>
-                    {isDelivery && (
-                      <p className="business-request-meta">
-                        <i className="bi bi-truck" aria-hidden="true"></i>
-                        {request.deliveryAddress || "Delivery address not set"}
-                      </p>
-                    )}
-                    {isDelivery && hasVolunteer && (
-                      <p className="business-request-meta business-request-volunteer">
-                        <i className="bi bi-bicycle" aria-hidden="true"></i>
-                        {request.volunteerName
-                          ? `Volunteer: ${request.volunteerName}`
-                          : "Volunteer assigned"}
-                      </p>
-                    )}
-                    {isDelivery &&
-                      request.status === REQUEST_STATUS.AWAITING_VOLUNTEER && (
-                        <p className="business-request-waiting">
-                          Waiting for a volunteer
-                        </p>
-                      )}
-                    {missingDeliveryLocation && (
-                      <p className="business-request-hint" role="status">
-                        <i
-                          className="bi bi-exclamation-triangle"
-                          aria-hidden="true"
-                        ></i>
-                        Location incomplete: volunteers may not see this delivery
-                      </p>
-                    )}
-                    <p className="business-request-meta">
-                      <i className="bi bi-calendar-event" aria-hidden="true"></i>
-                      Requested {formatRequestDate(request.createdAt)}
-                    </p>
-                  </div>
-
+          <div className="business-orders-layout">
+              <section
+                id="business-orders"
+                className="business-requests"
+                aria-labelledby="business-requests-title"
+                ref={requestsSectionRef}
+              >
+                <div className="business-section-head">
+                  <h2 id="business-requests-title">Incoming requests</h2>
                   <span
-                    className={`business-request-status business-request-status--${requestStatusVariant(request.status)}`}
+                    className="business-count-pill"
+                    aria-label={`${activeRequestCount} active requests`}
                   >
-                    {requestStatusLabel(request.status)}
+                    {activeRequestCount}
                   </span>
+                </div>
+                <p className="business-section-sub">
+                  Requests from recipients appear here. Accept or decline them, then mark
+                  the food ready.
+                </p>
 
-                  <footer className="business-request-actions">
-                    {request.status === REQUEST_STATUS.PENDING && (
-                      <>
-                        <button
-                          type="button"
-                          className="business-primary business-request-action"
-                          onClick={() => handleAcceptRequest(request)}
-                          disabled={isBusy}
-                        >
-                          {isBusy ? "Working..." : "Accept"}
-                        </button>
-                        <button
-                          type="button"
-                          className="business-button business-button--danger"
-                          onClick={() => handleDeclineRequest(request)}
-                          disabled={isBusy}
-                        >
-                          Decline
-                        </button>
-                      </>
-                    )}
-
-                    {request.status === REQUEST_STATUS.ACCEPTED && (
-                      <>
-                        <button
-                          type="button"
-                          className="business-primary business-request-action"
-                          onClick={() => handlePreparingRequest(request)}
-                          disabled={isBusy}
-                        >
-                          {isBusy ? "Working..." : "Mark preparing"}
-                        </button>
-                        <button
-                          type="button"
-                          className="business-button business-button--danger"
-                          onClick={() => handleDeclineRequest(request)}
-                          disabled={isBusy}
-                        >
-                          Decline
-                        </button>
-                      </>
-                    )}
-
-                    {request.status === REQUEST_STATUS.PREPARING && (
-                      <button
-                        type="button"
-                        className="business-primary business-request-action"
-                        onClick={() => handleReadyRequest(request)}
-                        disabled={isBusy}
-                      >
-                        {isBusy ? "Working..." : "Mark ready"}
-                      </button>
-                    )}
-
-                    {request.status === REQUEST_STATUS.READY && !isDelivery && (
-                      <button
-                        type="button"
-                        className="business-primary business-request-action"
-                        onClick={() => handleCompleteRequest(request)}
-                        disabled={isBusy}
-                      >
-                        {isBusy ? "Working..." : "Mark completed"}
-                      </button>
-                    )}
-                  </footer>
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* US17: confirmations when donations are picked up or delivered */}
-      <DonationConfirmations requests={requests} />
-
-      <div className="business-body">
-        <section
-          className="business-listings"
-          aria-labelledby="business-listings-title"
-        >
-          <div className="business-section-head">
-            <h2 id="business-listings-title">Your food listings</h2>
-            <span className="business-count-pill">{visibleEntries.length}</span>
-            <button
-              type="button"
-              className="business-primary business-section-action"
-              onClick={openAddForm}
-            >
-              Add listing
-            </button>
-          </div>
-
-          <div
-            className="business-tabs"
-            role="tablist"
-            aria-label="Food listings by status"
-            onKeyDown={handleListingTabKeyDown}
-          >
-            {LISTING_TABS.map((tab) => {
-              const count =
-                tab.id === "expired"
-                  ? expiredTabEntries.length
-                  : activeTabEntries.length;
-              const isSelected = listingTab === tab.id;
-
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  id={`${TAB_ID_PREFIX}${tab.id}`}
-                  ref={(node) => {
-                    listingTabRefs.current[tab.id] = node;
-                  }}
-                  className="business-tab"
-                  aria-selected={isSelected}
-                  aria-controls={TAB_PANEL_ID}
-                  tabIndex={isSelected ? 0 : -1}
-                  onClick={() => setListingTab(tab.id)}
+                <div
+                  className="business-order-filters"
+                  role="group"
+                  aria-label="Filter orders"
                 >
-                  {tab.label}
-                  <span className="business-tab-count">{count}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div
-            id={TAB_PANEL_ID}
-            className="business-tabpanel"
-            role="tabpanel"
-            aria-labelledby={`${TAB_ID_PREFIX}${listingTab}`}
-          >
-            {listingsLoading && (
-              <p className="business-loading" role="status">
-                Loading your listings...
-              </p>
-            )}
-
-            {!listingsLoading && visibleEntries.length === 0 && (
-              <div
-                className={
-                  listingTab === "expired"
-                    ? "business-empty business-empty--expired"
-                    : "business-empty"
-                }
-              >
-                {listingTab === "expired" ? (
-                  <>
-                    <span className="business-empty-icon" aria-hidden="true">
-                      <i className="bi bi-clock-history"></i>
-                    </span>
-                    <h3>No expired listings</h3>
-                    <p>
-                      Food listings appear here once their pickup window has
-                      ended.
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <span className="business-empty-icon" aria-hidden="true">
-                      <i className="bi bi-basket"></i>
-                    </span>
-                    <h3>No food listings yet</h3>
-                    <p>
-                      Publish surplus food so recipients can request it and
-                      volunteers can deliver it.
-                    </p>
+                  {ORDER_FILTERS.map((filter) => (
                     <button
+                      key={filter.id}
                       type="button"
-                      className="business-primary"
-                      onClick={openAddForm}
+                      id={`${FILTER_CHIP_ID}${filter.id}`}
+                      className="business-order-filter"
+                      aria-pressed={orderFilter === filter.id}
+                      onClick={() => setOrderFilterChoice(filter.id)}
                     >
-                      + Add your first listing
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
-
-            {!listingsLoading && visibleEntries.length > 0 && (
-              <div className="business-listing-grid">
-                {visibleEntries.map(({ listing, phase }) => (
-                  <article
-                    className={
-                      phase === PHASES.EXPIRED
-                        ? "business-listing-card business-listing-card--expired"
-                        : "business-listing-card"
-                    }
-                    key={listing.id}
-                    aria-labelledby={`listing-title-${listing.id}`}
-                  >
-                    <div className="business-listing-media">
-                      {listing.image ? (
-                        <img
-                          className="business-listing-image"
-                          src={listing.image}
-                          alt={listing.foodName}
-                          loading="lazy"
-                          decoding="async"
-                        />
-                      ) : (
-                        <div className="business-listing-placeholder">
-                          <i className="bi bi-image" aria-hidden="true"></i>
-                          <span>No photo</span>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="business-listing-body">
-                      <h3
-                        className="business-listing-title"
-                        id={`listing-title-${listing.id}`}
-                      >
-                        {listing.foodName}
-                      </h3>
-
-                      <p
-                        className="business-listing-description"
-                        title={listing.description || undefined}
-                      >
-                        {listing.description}
-                      </p>
-
-                      <p className="business-listing-safety">
-                        <i className="bi bi-shield-check" aria-hidden="true"></i>
-                        {describeAllergens(listing)}
-                      </p>
-
-                      {(listing.preparedDate || listing.handlingNotes) && (
-                        <div className="business-chip-row">
-                          {listing.preparedDate && (
-                            <span className="business-chip">
-                              Prepared {listing.preparedDate}
-                            </span>
-                          )}
-                          {listing.handlingNotes && (
-                            <span className="business-chip">
-                              {listing.handlingNotes}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="business-listing-side">
-                      <span
-                        className={
-                          phase === PHASES.EXPIRED
-                            ? "business-listing-status business-listing-status--expired"
-                            : "business-listing-status"
-                        }
-                      >
-                        {phase === PHASES.EXPIRED
-                          ? "Expired"
-                          : listingStatusLabel(listing.status)}
+                      {filter.label}{" "}
+                      <span className="business-order-filter-count">
+                        {orderCounts[filter.id]}
                       </span>
-
-                      <p className="business-listing-meta">
-                        <span>
-                          <i className="bi bi-box-seam" aria-hidden="true"></i>
-                          <strong>{listing.quantity}</strong>
-                          {listing.quantity != null ? " servings" : null}
-                        </span>
-                        <span>
-                          <i className="bi bi-clock" aria-hidden="true"></i>
-                          {formatPickupWindow(listing)}
-                        </span>
-                        <CountdownBadge listing={listing} now={now} compact />
-                      </p>
-
-                      <footer className="business-listing-actions">
-                        {phase === PHASES.EXPIRED && (
-                          <button
-                            type="button"
-                            className="business-button business-button--relist"
-                            onClick={() => openRelistForm(listing)}
-                          >
-                            <i
-                              className="bi bi-arrow-clockwise"
-                              aria-hidden="true"
-                            ></i>
-                            Relist
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          className="business-button business-button--ghost"
-                          onClick={() => handleEdit(listing)}
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          className="business-button business-button--danger"
-                          onClick={() => handleRemove(listing)}
-                          disabled={deletingId === listing.id}
-                        >
-                          {deletingId === listing.id ? "Deleting..." : "Delete"}
-                        </button>
-                      </footer>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
-
-        <aside className="business-sidebar">
-          <section
-            id="business-location"
-            className="business-location"
-            aria-labelledby="business-location-title"
-          >
-            <div
-              className={
-                pinSaved
-                  ? "business-location-head"
-                  : "business-location-head business-location-head--no-pin"
-              }
-            >
-              <h2 id="business-location-title">Pickup location</h2>
-              <span
-                key={locationStatus || String(pinSaved)}
-                className={
-                  pinSaved
-                    ? "business-location-chip"
-                    : "business-location-chip business-location-chip--muted"
-                }
-              >
-                {pinSaved ? "Map pin saved" : "No map pin yet"}
-              </span>
-            </div>
-
-            {!isEditingLocation ? (
-              <>
-                <div className="business-location-lines">
-                  {locationLines.line1 ? (
-                    <p className="business-location-line1">
-                      {locationLines.line1}
-                    </p>
-                  ) : (
-                    <p className="business-location-empty">
-                      No address saved yet
-                    </p>
-                  )}
-                  {locationLines.line2 && (
-                    <p className="business-location-line2">
-                      {locationLines.line2}
-                    </p>
-                  )}
+                    </button>
+                  ))}
                 </div>
 
-                {isLegacyOnly && (
-                  <p className="business-location-note">
-                    Saved at registration, no map pin yet.{" "}
-                    <button
-                      type="button"
-                      className="business-link-button"
-                      onClick={startLocationEdit}
-                    >
-                      Add a map location
-                    </button>
+                {requestMessage && (
+                  <p className="business-status" role="status">
+                    {requestMessage}
+                  </p>
+                )}
+                {requestError && (
+                  <p className="business-alert" role="alert">
+                    {requestError}
+                  </p>
+                )}
+                {requestsError && (
+                  <p className="business-alert" role="alert">
+                    {requestsError}
                   </p>
                 )}
 
-                {!pinSaved && !isLegacyOnly && (
-                  <div className="business-location-map-empty">
-                    <i className="bi bi-geo-alt" aria-hidden="true"></i>
-                    <p>
-                      No map location yet. Add your street address so volunteers
-                      get an accurate pickup pin.
-                    </p>
-                    <button
-                      type="button"
-                      className="business-secondary"
-                      onClick={startLocationEdit}
-                    >
-                      Add a map location
-                    </button>
+                {!requestsLoaded ? (
+                  <p className="business-loading">Loading incoming requests...</p>
+                ) : requests.length === 0 ? (
+                  <div className="business-empty">
+                    <span className="business-empty-icon" aria-hidden="true">
+                      <i className="bi bi-inbox"></i>
+                    </span>
+                    <h3>No requests yet</h3>
+                    <p>When a recipient requests your food it shows up here.</p>
                   </div>
-                )}
+                ) : visibleRequests.length === 0 ? (
+                  <p className="business-order-filter-empty">
+                    No {orderFilterLabel.toLowerCase()} orders right now.
+                  </p>
+                ) : (
+                  <div className="business-request-list">
+                    {visibleRequests.map((request) => {
+                      const isDelivery = isDeliveryMethod(request.method);
+                      const isBusy = requestBusyId === request.id;
+                      const hasVolunteer = Boolean(
+                        request.volunteerName || request.volunteerId,
+                      );
+                      const missingDeliveryLocation =
+                        isDelivery && !request.deliveryArea && !request.deliveryLocation;
+                      const isExpanded = expandedRequestId === request.id;
+                      const detailsId = `request-details-${request.id}`;
 
-                {pinSaved && savedCoordinates && (
-                  <div className="business-location-map">
-                    <MapPanel>
-                      <DeliveryRouteMap
-                        pickup={savedCoordinates}
-                        dropoff={null}
-                        zoom={15}
-                        variant="minimal"
-                        interactive={false}
-                        title="Business pickup location"
-                        pickupLabel={mapMarkerLabel}
-                      />
-                    </MapPanel>
-                    <button
-                      ref={mapTriggerRef}
-                      type="button"
-                      className="business-map-trigger"
-                      aria-label={`Open large map of ${heroAddress || "saved pickup location"}`}
-                      aria-haspopup="dialog"
-                      onClick={() => setIsMapExpanded(true)}
-                    >
-                      <span
-                        className="business-map-trigger-hint"
-                        aria-hidden="true"
-                      >
-                        <i className="bi bi-arrows-fullscreen"></i>
-                        <span>Open large map</span>
-                      </span>
-                    </button>
-                  </div>
-                )}
-
-                {isMapExpanded && pinSaved && savedCoordinates && (
-                  <div
-                    className="business-map-fullscreen"
-                    onClick={(event) => {
-                      // Backdrop clicks close; clicks inside the dialog do not.
-                      if (event.target === event.currentTarget) {
-                        setIsMapExpanded(false);
-                      }
-                    }}
-                  >
-                    <div
-                      ref={mapDialogRef}
-                      className="business-map-dialog"
-                      role="dialog"
-                      aria-modal="true"
-                      aria-labelledby="business-map-dialog-title"
-                      tabIndex={-1}
-                    >
-                      <div className="business-map-fullscreen-head">
-                        <div>
-                          <h2
-                            id="business-map-dialog-title"
-                            className="business-map-fullscreen-title"
-                          >
-                            {businessName || "Pickup location"}
-                          </h2>
-                          <p className="business-map-fullscreen-address">
-                            {heroAddress || "Saved pickup location"}
-                          </p>
-                        </div>
-                        <button
-                          ref={closeExpandedMapRef}
-                          type="button"
-                          className="business-map-fullscreen-close"
-                          aria-label="Close map"
-                          onClick={() => setIsMapExpanded(false)}
+                      return (
+                        <article
+                          className="business-request-card"
+                          key={request.id}
+                          data-collapsed={isExpanded ? "false" : "true"}
+                          aria-labelledby={`request-title-${request.id}`}
                         >
-                          <i className="bi bi-x-lg" aria-hidden="true"></i>
-                        </button>
+                          <div className="business-request-main">
+                            <h3 id={`request-title-${request.id}`}>
+                              {request.foodName || "Food request"}
+                            </h3>
+                            <p className="business-request-meta">
+                              {request.quantity}{" "}
+                              {request.quantity === 1 ? "serving" : "servings"} ·{" "}
+                              {request.recipientName || "Recipient"}
+                            </p>
+                            <p className="business-request-meta">
+                              <i className="bi bi-calendar-event" aria-hidden="true"></i>
+                              Requested {formatRequestDate(request.createdAt)}
+                            </p>
+                          </div>
+
+                          <div className="business-request-flags">
+                            <span className="business-request-method">
+                              <i
+                                className={`bi ${isDelivery ? "bi-truck" : "bi-bag"}`}
+                                aria-hidden="true"
+                              ></i>
+                              {isDelivery ? "Free delivery" : "Pickup"}
+                            </span>
+                            <span
+                              className={`business-request-status business-request-status--${requestStatusVariant(request.status)}`}
+                            >
+                              {requestStatusLabel(request.status)}
+                            </span>
+                          </div>
+
+                          <div className="business-request-row-actions">
+                            <footer className="business-request-actions">
+                              {request.status === REQUEST_STATUS.PENDING && (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="business-primary business-request-action"
+                                    onClick={() => handleAcceptRequest(request)}
+                                    disabled={isBusy}
+                                  >
+                                    {isBusy ? "Working..." : "Accept"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="business-button business-button--danger"
+                                    onClick={() => handleDeclineRequest(request)}
+                                    disabled={isBusy}
+                                  >
+                                    Decline
+                                  </button>
+                                </>
+                              )}
+
+                              {request.status === REQUEST_STATUS.ACCEPTED && (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="business-primary business-request-action"
+                                    onClick={() => handlePreparingRequest(request)}
+                                    disabled={isBusy}
+                                  >
+                                    {isBusy ? "Working..." : "Mark preparing"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="business-button business-button--danger"
+                                    onClick={() => handleDeclineRequest(request)}
+                                    disabled={isBusy}
+                                  >
+                                    Decline
+                                  </button>
+                                </>
+                              )}
+
+                              {request.status === REQUEST_STATUS.PREPARING && (
+                                <button
+                                  type="button"
+                                  className="business-primary business-request-action"
+                                  onClick={() => handleReadyRequest(request)}
+                                  disabled={isBusy}
+                                >
+                                  {isBusy ? "Working..." : "Mark ready"}
+                                </button>
+                              )}
+
+                              {request.status === REQUEST_STATUS.READY && !isDelivery && (
+                                <button
+                                  type="button"
+                                  className="business-primary business-request-action"
+                                  onClick={() => handleCompleteRequest(request)}
+                                  disabled={isBusy}
+                                >
+                                  {isBusy ? "Working..." : "Mark completed"}
+                                </button>
+                              )}
+                            </footer>
+
+                            <button
+                              type="button"
+                              className="business-request-toggle"
+                              aria-expanded={isExpanded}
+                              aria-controls={detailsId}
+                              onClick={() => toggleRequestDetails(request.id)}
+                            >
+                              {isExpanded ? "Hide details" : "Details"}
+                              <i
+                                className={`bi ${isExpanded ? "bi-chevron-up" : "bi-chevron-down"}`}
+                                aria-hidden="true"
+                              ></i>
+                            </button>
+                          </div>
+
+                          <div className="business-request-details" id={detailsId}>
+                            <p className="business-request-meta">
+                              <i className="bi bi-clock" aria-hidden="true"></i>
+                              {formatPickupWindow(request)}
+                            </p>
+                            <p className="business-request-meta">
+                              <i className="bi bi-geo-alt" aria-hidden="true"></i>
+                              {request.pickupAddress ||
+                                request.pickupArea ||
+                                "Pickup address not set"}
+                            </p>
+                            {isDelivery && (
+                              <p className="business-request-meta">
+                                <i className="bi bi-truck" aria-hidden="true"></i>
+                                {request.deliveryAddress || "Delivery address not set"}
+                              </p>
+                            )}
+                            {isDelivery && hasVolunteer && (
+                              <p className="business-request-meta business-request-volunteer">
+                                <i className="bi bi-bicycle" aria-hidden="true"></i>
+                                {request.volunteerName
+                                  ? `Volunteer: ${request.volunteerName}`
+                                  : "Volunteer assigned"}
+                              </p>
+                            )}
+                            {isDelivery &&
+                              request.status === REQUEST_STATUS.AWAITING_VOLUNTEER && (
+                                <p className="business-request-waiting">
+                                  Waiting for a volunteer
+                                </p>
+                              )}
+                            {missingDeliveryLocation && (
+                              <p className="business-request-hint" role="status">
+                                <i
+                                  className="bi bi-exclamation-triangle"
+                                  aria-hidden="true"
+                                ></i>
+                                Location incomplete: volunteers may not see this delivery
+                              </p>
+                            )}
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+
+                    <CourierTracking
+                      businessId={userId}
+                      requestById={requestById}
+                      now={now}
+                    />
+                </section>
+              <aside className="business-sidebar">
+                <section
+                  id="business-location"
+                  className="business-location"
+                  aria-labelledby="business-location-title"
+                >
+                  <div
+                    className={
+                      pinSaved
+                        ? "business-location-head"
+                        : "business-location-head business-location-head--no-pin"
+                    }
+                  >
+                    <h2 id="business-location-title">Pickup location</h2>
+                    <span
+                      key={locationStatus || String(pinSaved)}
+                      className={
+                        pinSaved
+                          ? "business-location-chip"
+                          : "business-location-chip business-location-chip--muted"
+                      }
+                    >
+                      {pinSaved ? "Map pin saved" : "No map pin yet"}
+                    </span>
+                  </div>
+
+                  {!isEditingLocation ? (
+                    <>
+                      <div className="business-location-lines">
+                        {locationLines.line1 ? (
+                          <p className="business-location-line1">
+                            {locationLines.line1}
+                          </p>
+                        ) : (
+                          <p className="business-location-empty">
+                            No address saved yet
+                          </p>
+                        )}
+                        {locationLines.line2 && (
+                          <p className="business-location-line2">
+                            {locationLines.line2}
+                          </p>
+                        )}
                       </div>
-                      <div className="business-map-fullscreen-body">
-                        <div className="business-map-fullscreen-map">
+
+                      {isLegacyOnly && (
+                        <p className="business-location-note">
+                          Saved at registration, no map pin yet.{" "}
+                          <button
+                            type="button"
+                            className="business-link-button"
+                            onClick={startLocationEdit}
+                          >
+                            Add a map location
+                          </button>
+                        </p>
+                      )}
+
+                      {!pinSaved && !isLegacyOnly && (
+                        <div className="business-location-map-empty">
+                          <i className="bi bi-geo-alt" aria-hidden="true"></i>
+                          <p>
+                            No map location yet. Add your street address so volunteers
+                            get an accurate pickup pin.
+                          </p>
+                          <button
+                            type="button"
+                            className="business-secondary"
+                            onClick={startLocationEdit}
+                          >
+                            Add a map location
+                          </button>
+                        </div>
+                      )}
+
+                      {pinSaved && savedCoordinates && (
+                        <div className="business-location-map">
                           <MapPanel>
-                            <DeliveryRouteMap
+                            <MapSurface
                               pickup={savedCoordinates}
                               dropoff={null}
-                              zoom={16}
+                              zoom={17}
                               variant="minimal"
-                              scrollWheelZoom
+                              interactive={false}
                               title="Business pickup location"
                               pickupLabel={mapMarkerLabel}
                             />
                           </MapPanel>
+                          <button
+                            ref={mapTriggerRef}
+                            type="button"
+                            className="business-map-trigger"
+                            aria-label={`Open large map of ${heroAddress || "saved pickup location"}`}
+                            aria-haspopup="dialog"
+                            onClick={openExpandedMap}
+                          />
+                        </div>
+                      )}
+
+                      {isMapExpanded && pinSaved && savedCoordinates && (
+                        <div
+                          className="business-map-fullscreen"
+                          onClick={(event) => {
+                            // Backdrop clicks close; clicks inside the dialog do not.
+                            if (event.target === event.currentTarget) {
+                              setIsMapExpanded(false);
+                            }
+                          }}
+                        >
+                          <div
+                            ref={mapDialogRef}
+                            className="business-map-dialog"
+                            role="dialog"
+                            aria-modal="true"
+                            aria-labelledby="business-map-dialog-title"
+                            tabIndex={-1}
+                          >
+                            <div className="business-map-fullscreen-head">
+                              <div>
+                                <h2
+                                  id="business-map-dialog-title"
+                                  className="business-map-fullscreen-title"
+                                >
+                                  {businessName || "Pickup location"}
+                                </h2>
+                                <p className="business-map-fullscreen-address">
+                                  {heroAddress || "Saved pickup location"}
+                                </p>
+                              </div>
+                              <button
+                                ref={closeExpandedMapRef}
+                                type="button"
+                                className="business-map-fullscreen-close"
+                                aria-label="Close map"
+                                onClick={() => setIsMapExpanded(false)}
+                              >
+                                <i className="bi bi-x-lg" aria-hidden="true"></i>
+                              </button>
+                            </div>
+                            <div className="business-map-fullscreen-body">
+                              <div className="business-map-fullscreen-map">
+                                <MapPanel>
+                                  <MapSurface
+                                    pickup={savedCoordinates}
+                                    dropoff={null}
+                                    zoom={17}
+                                    interactive
+                                    scrollWheelZoom
+                                    title={`Pickup location for ${mapMarkerLabel}`}
+                                    pickupLabel={mapMarkerLabel}
+                                  />
+                                </MapPanel>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="business-location-actions">
+                        <button
+                          type="button"
+                          className="business-secondary"
+                          onClick={startLocationEdit}
+                        >
+                          Update location
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <form
+                      className="business-location-form"
+                      onSubmit={handleSaveLocation}
+                      noValidate
+                    >
+                      <div className="business-field business-field--wide">
+                        <label htmlFor="business-address-search">
+                          Search for your address
+                        </label>
+                        <input
+                          id="business-address-search"
+                          type="search"
+                          value={addressQuery}
+                          onChange={handleSearchChange}
+                          placeholder="Start typing a street address"
+                          autoComplete="off"
+                        />
+                        {isSearching && (
+                          <p className="business-search-status" role="status">
+                            Searching addresses...
+                          </p>
+                        )}
+                        {searchError && (
+                          <p className="business-error" role="alert">
+                            {searchError}
+                          </p>
+                        )}
+                        {suggestions.length > 0 && (
+                          <ul
+                            className="business-suggestion-list"
+                            aria-label="Address suggestions"
+                          >
+                            {suggestions.map((suggestion) => (
+                              <li key={suggestion.id}>
+                                <button
+                                  type="button"
+                                  className="business-suggestion"
+                                  onClick={() => handleSelectSuggestion(suggestion)}
+                                >
+                                  {suggestion.label}
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+
+                      <div className="business-location-preview">
+                        {locationCoordinates ? (
+                          <>
+                            <MapPanel>
+                              <MapSurface
+                                pickup={locationCoordinates}
+                                dropoff={null}
+                                zoom={16}
+                                variant="minimal"
+                                title="Selected business location"
+                                pickupLabel="Selected location"
+                              />
+                            </MapPanel>
+                            <p className="business-location-preview-note">
+                              Preview of the selected address. Save the location to
+                              keep this pin.
+                            </p>
+                          </>
+                        ) : (
+                          <p className="business-location-preview-note business-location-preview-note--empty">
+                            Search for or choose an address above to preview it on the
+                            map.
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="business-form-grid">
+                        <div className="business-field business-field--wide">
+                          <label htmlFor="business-location-street">
+                            Street address
+                          </label>
+                          <input
+                            id="business-location-street"
+                            name="street"
+                            type="text"
+                            value={addressForm.street}
+                            onChange={handleAddressFieldChange}
+                            aria-invalid={Boolean(locationErrors.street)}
+                            aria-describedby="business-location-street-error"
+                          />
+                          {locationErrorFor("street")}
+                        </div>
+
+                        <div className="business-field">
+                          <label htmlFor="business-location-unit">
+                            Suite / Unit / Floor (optional)
+                          </label>
+                          <input
+                            id="business-location-unit"
+                            name="unit"
+                            type="text"
+                            value={addressForm.unit}
+                            onChange={handleAddressFieldChange}
+                          />
+                        </div>
+
+                        <div className="business-field">
+                          <label htmlFor="business-location-city">City</label>
+                          <input
+                            id="business-location-city"
+                            name="city"
+                            type="text"
+                            value={addressForm.city}
+                            onChange={handleAddressFieldChange}
+                            aria-invalid={Boolean(locationErrors.city)}
+                            aria-describedby="business-location-city-error"
+                          />
+                          {locationErrorFor("city")}
+                        </div>
+
+                        <div className="business-field">
+                          <label htmlFor="business-location-state">State</label>
+                          <input
+                            id="business-location-state"
+                            name="state"
+                            type="text"
+                            value={addressForm.state}
+                            onChange={handleAddressFieldChange}
+                            aria-invalid={Boolean(locationErrors.state)}
+                            aria-describedby="business-location-state-error"
+                          />
+                          {locationErrorFor("state")}
+                        </div>
+
+                        <div className="business-field">
+                          <label htmlFor="business-location-zip">ZIP code</label>
+                          <input
+                            id="business-location-zip"
+                            name="zip"
+                            type="text"
+                            inputMode="numeric"
+                            value={addressForm.zip}
+                            onChange={handleAddressFieldChange}
+                            aria-invalid={Boolean(locationErrors.zip)}
+                            aria-describedby="business-location-zip-error"
+                          />
+                          {locationErrorFor("zip")}
                         </div>
                       </div>
-                    </div>
-                  </div>
-                )}
 
-                <div className="business-location-actions">
-                  <button
-                    type="button"
-                    className="business-secondary"
-                    onClick={startLocationEdit}
-                  >
-                    Update location
-                  </button>
-                </div>
-              </>
-            ) : (
-              <form
-                className="business-location-form"
-                onSubmit={handleSaveLocation}
-                noValidate
+                      {listings.length > 0 && (
+                        <label className="business-checkbox" htmlFor="business-location-sync">
+                          <input
+                            id="business-location-sync"
+                            type="checkbox"
+                            checked={syncListings}
+                            onChange={(event) => setSyncListings(event.target.checked)}
+                          />
+                          Also update pickup details on my {listings.length} listing(s)
+                        </label>
+                      )}
+
+                      <div className="business-location-actions">
+                        <button
+                          type="button"
+                          className="business-secondary"
+                          onClick={cancelLocationEdit}
+                          disabled={isSavingLocation}
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          className="business-primary"
+                          disabled={isSavingLocation}
+                        >
+                          {isSavingLocation ? "Saving..." : "Save location"}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
+                  {locationStatus && (
+                    <p className="business-status" role="status" aria-live="polite">
+                      {locationStatus}
+                    </p>
+                  )}
+                  {locationPinNote && (
+                    <p className="business-location-note" role="status">
+                      {locationPinNote}
+                    </p>
+                  )}
+                  {backfillNotice && (
+                    <p className="business-location-note" role="status">
+                      {backfillNotice}
+                    </p>
+                  )}
+                  {locationError && (
+                    <p className="business-alert" role="alert">
+                      {locationError}
+                    </p>
+                  )}
+                </section>
+
+                <section className="business-info" aria-labelledby="business-info-title">
+                  <h2 id="business-info-title">How this reaches volunteers</h2>
+                  <ul className="business-info-list">
+                    <li>
+                      <i className="bi bi-geo-alt" aria-hidden="true"></i>
+                      <span>
+                        Your pickup address, area and map pin are copied onto every
+                        listing you add or edit.
+                      </span>
+                    </li>
+                    <li>
+                      <i className="bi bi-bicycle" aria-hidden="true"></i>
+                      <span>
+                        Volunteers see the pickup and drop-off stops for each delivery
+                        they accept.
+                      </span>
+                    </li>
+                    <li>
+                      <i className="bi bi-people" aria-hidden="true"></i>
+                      <span>
+                        Recipients see the food details, allergens and pickup window
+                        you publish.
+                      </span>
+                    </li>
+                  </ul>
+                  {!pinSaved && (
+                    <p className="business-info-note">
+                      Add a map location so volunteers get exact directions.
+                    </p>
+                  )}
+                </section>
+            </aside>
+          </div>
+        </>
+      )}
+
+      {/* US17 (from main): confirmations once a donation is picked up or
+          delivered. It sits with the orders view, where those requests live. */}
+      <DonationConfirmations requests={requests} />
+
+      {mode === "listings" && (
+        <div className="business-body">
+          <section
+            id="business-listings"
+            className="business-listings"
+            aria-labelledby="business-listings-title"
+          >
+            <div className="business-section-head">
+              <h2 id="business-listings-title">Your food listings</h2>
+              <span className="business-count-pill">{visibleEntries.length}</span>
+              <button
+                type="button"
+                className="business-primary business-section-action"
+                onClick={openAddForm}
               >
-                <div className="business-field business-field--wide">
-                  <label htmlFor="business-address-search">
-                    Search for your address
-                  </label>
-                  <input
-                    id="business-address-search"
-                    type="search"
-                    value={addressQuery}
-                    onChange={handleSearchChange}
-                    placeholder="Start typing a street address"
-                    autoComplete="off"
-                  />
-                  {isSearching && (
-                    <p className="business-search-status" role="status">
-                      Searching addresses...
-                    </p>
-                  )}
-                  {searchError && (
-                    <p className="business-error" role="alert">
-                      {searchError}
-                    </p>
-                  )}
-                  {suggestions.length > 0 && (
-                    <ul
-                      className="business-suggestion-list"
-                      aria-label="Address suggestions"
-                    >
-                      {suggestions.map((suggestion) => (
-                        <li key={suggestion.id}>
-                          <button
-                            type="button"
-                            className="business-suggestion"
-                            onClick={() => handleSelectSuggestion(suggestion)}
-                          >
-                            {suggestion.label}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
+                Add listing
+              </button>
+            </div>
 
-                <div className="business-location-preview">
-                  {locationCoordinates ? (
+            <div
+              className="business-tabs"
+              role="tablist"
+              aria-label="Food listings by status"
+              onKeyDown={handleListingTabKeyDown}
+            >
+              {LISTING_TABS.map((tab) => {
+                const count =
+                  tab.id === "expired"
+                    ? expiredTabEntries.length
+                    : activeTabEntries.length;
+                const isSelected = listingTab === tab.id;
+
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    id={`${TAB_ID_PREFIX}${tab.id}`}
+                    ref={(node) => {
+                      listingTabRefs.current[tab.id] = node;
+                    }}
+                    className="business-tab"
+                    aria-selected={isSelected}
+                    aria-controls={TAB_PANEL_ID}
+                    tabIndex={isSelected ? 0 : -1}
+                    onClick={() => setListingTab(tab.id)}
+                  >
+                    {tab.label}
+                    <span className="business-tab-count">{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div
+              id={TAB_PANEL_ID}
+              className="business-tabpanel"
+              role="tabpanel"
+              aria-labelledby={`${TAB_ID_PREFIX}${listingTab}`}
+            >
+              {listingsLoading && (
+                <p className="business-loading" role="status">
+                  Loading your listings...
+                </p>
+              )}
+
+              {!listingsLoading && visibleEntries.length === 0 && (
+                <div
+                  className={
+                    listingTab === "expired"
+                      ? "business-empty business-empty--expired"
+                      : "business-empty"
+                  }
+                >
+                  {listingTab === "expired" ? (
                     <>
-                      <MapPanel>
-                        <DeliveryRouteMap
-                          pickup={locationCoordinates}
-                          dropoff={null}
-                          zoom={16}
-                          variant="minimal"
-                          title="Selected business location"
-                          pickupLabel="Selected location"
-                        />
-                      </MapPanel>
-                      <p className="business-location-preview-note">
-                        Preview of the selected address. Save the location to
-                        keep this pin.
+                      <span className="business-empty-icon" aria-hidden="true">
+                        <i className="bi bi-clock-history"></i>
+                      </span>
+                      <h3>No expired listings</h3>
+                      <p>
+                        Food listings appear here once their pickup window has
+                        ended.
                       </p>
                     </>
                   ) : (
-                    <p className="business-location-preview-note business-location-preview-note--empty">
-                      Search for or choose an address above to preview it on the
-                      map.
-                    </p>
+                    <>
+                      <span className="business-empty-icon" aria-hidden="true">
+                        <i className="bi bi-basket"></i>
+                      </span>
+                      <h3>No food listings yet</h3>
+                      <p>
+                        Publish surplus food so recipients can request it and
+                        volunteers can deliver it.
+                      </p>
+                      <button
+                        type="button"
+                        className="business-primary"
+                        onClick={openAddForm}
+                      >
+                        + Add your first listing
+                      </button>
+                    </>
                   )}
                 </div>
+              )}
 
-                <div className="business-form-grid">
-                  <div className="business-field business-field--wide">
-                    <label htmlFor="business-location-street">
-                      Street address
-                    </label>
-                    <input
-                      id="business-location-street"
-                      name="street"
-                      type="text"
-                      value={addressForm.street}
-                      onChange={handleAddressFieldChange}
-                      aria-invalid={Boolean(locationErrors.street)}
-                      aria-describedby="business-location-street-error"
-                    />
-                    {locationErrorFor("street")}
-                  </div>
+              {!listingsLoading && visibleEntries.length > 0 && (
+                <div className="business-listing-grid">
+                  {visibleEntries.map(({ listing, phase }) => (
+                    <article
+                      className={
+                        phase === PHASES.EXPIRED
+                          ? "business-listing-card business-listing-card--expired"
+                          : "business-listing-card"
+                      }
+                      key={listing.id}
+                      aria-labelledby={`listing-title-${listing.id}`}
+                    >
+                      <div className="business-listing-media">
+                        {listing.image ? (
+                          <img
+                            className="business-listing-image"
+                            src={listing.image}
+                            alt={listing.foodName}
+                            loading="lazy"
+                            decoding="async"
+                          />
+                        ) : (
+                          <div className="business-listing-placeholder">
+                            <i className="bi bi-image" aria-hidden="true"></i>
+                            <span>No photo</span>
+                          </div>
+                        )}
+                      </div>
 
-                  <div className="business-field">
-                    <label htmlFor="business-location-unit">
-                      Suite / Unit / Floor (optional)
-                    </label>
-                    <input
-                      id="business-location-unit"
-                      name="unit"
-                      type="text"
-                      value={addressForm.unit}
-                      onChange={handleAddressFieldChange}
-                    />
-                  </div>
+                      <div className="business-listing-body">
+                        <h3
+                          className="business-listing-title"
+                          id={`listing-title-${listing.id}`}
+                        >
+                          {listing.foodName}
+                        </h3>
 
-                  <div className="business-field">
-                    <label htmlFor="business-location-city">City</label>
-                    <input
-                      id="business-location-city"
-                      name="city"
-                      type="text"
-                      value={addressForm.city}
-                      onChange={handleAddressFieldChange}
-                      aria-invalid={Boolean(locationErrors.city)}
-                      aria-describedby="business-location-city-error"
-                    />
-                    {locationErrorFor("city")}
-                  </div>
+                        <p
+                          className="business-listing-description"
+                          title={listing.description || undefined}
+                        >
+                          {listing.description}
+                        </p>
 
-                  <div className="business-field">
-                    <label htmlFor="business-location-state">State</label>
-                    <input
-                      id="business-location-state"
-                      name="state"
-                      type="text"
-                      value={addressForm.state}
-                      onChange={handleAddressFieldChange}
-                      aria-invalid={Boolean(locationErrors.state)}
-                      aria-describedby="business-location-state-error"
-                    />
-                    {locationErrorFor("state")}
-                  </div>
+                        <p className="business-listing-safety">
+                          <i className="bi bi-shield-check" aria-hidden="true"></i>
+                          {describeAllergens(listing)}
+                        </p>
 
-                  <div className="business-field">
-                    <label htmlFor="business-location-zip">ZIP code</label>
-                    <input
-                      id="business-location-zip"
-                      name="zip"
-                      type="text"
-                      inputMode="numeric"
-                      value={addressForm.zip}
-                      onChange={handleAddressFieldChange}
-                      aria-invalid={Boolean(locationErrors.zip)}
-                      aria-describedby="business-location-zip-error"
-                    />
-                    {locationErrorFor("zip")}
-                  </div>
+                        {(listing.preparedDate || listing.handlingNotes) && (
+                          <div className="business-chip-row">
+                            {listing.preparedDate && (
+                              <span className="business-chip">
+                                Prepared {listing.preparedDate}
+                              </span>
+                            )}
+                            {listing.handlingNotes && (
+                              <span className="business-chip">
+                                {listing.handlingNotes}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="business-listing-side">
+                        <span
+                          className={
+                            phase === PHASES.EXPIRED
+                              ? "business-listing-status business-listing-status--expired"
+                              : "business-listing-status"
+                          }
+                        >
+                          {phase === PHASES.EXPIRED
+                            ? "Expired"
+                            : listingStatusLabel(listing.status)}
+                        </span>
+
+                        <p className="business-listing-meta">
+                          <span>
+                            <i className="bi bi-box-seam" aria-hidden="true"></i>
+                            <strong>{listing.quantity}</strong>
+                            {listing.quantity != null ? " servings" : null}
+                          </span>
+                          <span>
+                            <i className="bi bi-clock" aria-hidden="true"></i>
+                            {formatPickupWindow(listing)}
+                          </span>
+                          <CountdownBadge listing={listing} now={now} compact />
+                        </p>
+
+                        <footer className="business-listing-actions">
+                          {phase === PHASES.EXPIRED && (
+                            <button
+                              type="button"
+                              className="business-button business-button--relist"
+                              onClick={() => openRelistForm(listing)}
+                            >
+                              <i
+                                className="bi bi-arrow-clockwise"
+                                aria-hidden="true"
+                              ></i>
+                              Relist
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="business-button business-button--ghost"
+                            onClick={() => handleEdit(listing)}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            className="business-button business-button--danger"
+                            onClick={() => handleRemove(listing)}
+                            disabled={deletingId === listing.id}
+                          >
+                            {deletingId === listing.id ? "Deleting..." : "Delete"}
+                          </button>
+                        </footer>
+                      </div>
+                    </article>
+                  ))}
                 </div>
-
-                {listings.length > 0 && (
-                  <label className="business-checkbox" htmlFor="business-location-sync">
-                    <input
-                      id="business-location-sync"
-                      type="checkbox"
-                      checked={syncListings}
-                      onChange={(event) => setSyncListings(event.target.checked)}
-                    />
-                    Also update pickup details on my {listings.length} listing(s)
-                  </label>
-                )}
-
-                <div className="business-location-actions">
-                  <button
-                    type="button"
-                    className="business-secondary"
-                    onClick={cancelLocationEdit}
-                    disabled={isSavingLocation}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="business-primary"
-                    disabled={isSavingLocation}
-                  >
-                    {isSavingLocation ? "Saving..." : "Save location"}
-                  </button>
-                </div>
-              </form>
-            )}
-
-            {locationStatus && (
-              <p className="business-status" role="status" aria-live="polite">
-                {locationStatus}
-              </p>
-            )}
-            {locationPinNote && (
-              <p className="business-location-note" role="status">
-                {locationPinNote}
-              </p>
-            )}
-            {backfillNotice && (
-              <p className="business-location-note" role="status">
-                {backfillNotice}
-              </p>
-            )}
-            {locationError && (
-              <p className="business-alert" role="alert">
-                {locationError}
-              </p>
-            )}
+              )}
+            </div>
           </section>
-
-          <section className="business-info" aria-labelledby="business-info-title">
-            <h2 id="business-info-title">How this reaches volunteers</h2>
-            <ul className="business-info-list">
-              <li>
-                <i className="bi bi-geo-alt" aria-hidden="true"></i>
-                <span>
-                  Your pickup address, area and map pin are copied onto every
-                  listing you add or edit.
-                </span>
-              </li>
-              <li>
-                <i className="bi bi-bicycle" aria-hidden="true"></i>
-                <span>
-                  Volunteers see the pickup and drop-off stops for each delivery
-                  they accept.
-                </span>
-              </li>
-              <li>
-                <i className="bi bi-people" aria-hidden="true"></i>
-                <span>
-                  Recipients see the food details, allergens and pickup window
-                  you publish.
-                </span>
-              </li>
-            </ul>
-            {!pinSaved && (
-              <p className="business-info-note">
-                Add a map location so volunteers get exact directions.
-              </p>
-            )}
-          </section>
-        </aside>
-      </div>
+        </div>
+      )}
 
       {isModalOpen && (
         <div className="business-modal-backdrop" onClick={closeModal}>

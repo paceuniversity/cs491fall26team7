@@ -1,0 +1,123 @@
+.embedded-map {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 220px;
+  overflow: hidden;
+  background: #f1f7f4;
+  border-radius: inherit;
+}
+
+.embedded-map-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: none;
+}
+
+/* Preview frames sit under the "open large map" trigger: let clicks through and
+   keep the frame itself out of the pointer path. */
+.embedded-map-frame--static {
+  pointer-events: none;
+}
+
+/* Loading skeleton: soft blocks in the app palette, pulsing while the hosted
+   map boots its own renderer. */
+.embedded-map-skeleton {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 18px;
+  text-align: center;
+  background: #f1f7f4;
+}
+
+.embedded-map-skeleton-label {
+  color: #60756a;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.embedded-map-skeleton-bar {
+  width: min(320px, 70%);
+  height: 14px;
+  background: #dbe9e3;
+  border-radius: 999px;
+  animation: embedded-map-pulse 1.4s ease-in-out infinite;
+}
+
+.embedded-map-skeleton-bar--short {
+  width: min(200px, 46%);
+  height: 10px;
+  animation-delay: 0.2s;
+}
+
+@keyframes embedded-map-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .embedded-map-skeleton-bar {
+    animation: none;
+  }
+}
+
+.embedded-map-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  min-height: inherit;
+  padding: 18px;
+  text-align: center;
+  background: #f1f7f4;
+  border: 1px dashed #b9d6cb;
+  border-radius: inherit;
+}
+
+.embedded-map-error i {
+  color: #376f5b;
+  font-size: 1.5rem;
+}
+
+.embedded-map-error p {
+  margin: 0;
+  color: #60756a;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.embedded-map-retry {
+  padding: 7px 14px;
+  color: #ffffff;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  background: #0f766e;
+  border: 1px solid #0f766e;
+  border-radius: 999px;
+}
+
+.embedded-map-retry:hover {
+  background: #0f6b4f;
+}
+
+.embedded-map-retry:focus-visible {
+  outline: 3px solid #8eae92;
+  outline-offset: 2px;
+}

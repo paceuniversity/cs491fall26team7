@@ -5,16 +5,18 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import userEvent from "@testing-library/user-event";
 import { onSnapshot } from "firebase/firestore";
 import RecipientBrowsePage from "./RecipientBrowsePage";
-import {
-  cancelRequest,
-  createFoodRequest,
-  subscribeRecipientRequests,
-} from "../services/requestService";
+import { createFoodRequest } from "../services/requestService";
 
 vi.mock("../services/requestService", () => ({
   createFoodRequest: vi.fn(),
-  subscribeRecipientRequests: vi.fn(),
-  cancelRequest: vi.fn(),
+}));
+
+const { activeOrderTrackerMock } = vi.hoisted(() => ({
+  activeOrderTrackerMock: vi.fn(() => null),
+}));
+
+vi.mock("../components/ActiveOrderTracker.jsx", () => ({
+  default: activeOrderTrackerMock,
 }));
 
 const { deliveryRouteMapMock } = vi.hoisted(() => ({
@@ -23,6 +25,19 @@ const { deliveryRouteMapMock } = vi.hoisted(() => ({
 
 vi.mock("../components/DeliveryRouteMap.jsx", () => ({
   default: deliveryRouteMapMock,
+}));
+
+function lastMapProps() {
+  const calls = deliveryRouteMapMock.mock.calls;
+  return calls.length ? calls[calls.length - 1][0] : null;
+}
+
+const { deliveryArrivedPopupMock } = vi.hoisted(() => ({
+  deliveryArrivedPopupMock: vi.fn(() => null),
+}));
+
+vi.mock("../components/DeliveryArrivedPopup.jsx", () => ({
+  default: deliveryArrivedPopupMock,
 }));
 
 vi.mock("../firebase", () => ({
@@ -888,6 +903,75 @@ describe("RecipientBrowsePage location popup", () => {
     await user.click(trigger);
     expect(popup()).toBeInTheDocument();
   });
+
+  it("previews the picked address on a pin-accurate map", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(() =>
+      Promise.resolve({
+        json: () =>
+          Promise.resolve({
+            features: [
+              {
+                properties: {
+                  housenumber: "99",
+                  street: "Broadway",
+                  city: "Brooklyn",
+                  state: "NY",
+                  postcode: "11211",
+                  country: "United States",
+                },
+                geometry: { coordinates: [-73.9573, 40.7101] },
+              },
+            ],
+          }),
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    try {
+      renderPage();
+      await openPopup(user);
+
+      fireEvent.change(screen.getByLabelText("Search for your address"), {
+        target: { value: "99 Broadway" },
+      });
+
+      await user.click(
+        await screen.findByRole(
+          "button",
+          { name: /99 Broadway, Brooklyn/i },
+          { timeout: 3000 },
+        ),
+      );
+
+      const map = await waitFor(() => {
+        const props = lastMapProps();
+        expect(props ?? null).not.toBeNull();
+        return props;
+      });
+
+      expect(map.pickup).toEqual({ latitude: 40.7101, longitude: -73.9573 });
+      expect(map.dropoff).toBeFalsy();
+      expect(map.zoom).toBe(17);
+      expect(map.variant).toBe("minimal");
+      expect(map.interactive).toBe(false);
+      expect(map.title).toBe("Selected delivery location");
+      expect(document.querySelector(".location-map-preview")).not.toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("shows no map until an address has coordinates", async () => {
+    const user = userEvent.setup();
+    deliveryRouteMapMock.mockClear();
+    renderPage();
+
+    await openPopup(user);
+
+    expect(document.querySelector(".location-map-preview")).toBeNull();
+    expect(deliveryRouteMapMock).not.toHaveBeenCalled();
+  });
 });
 
 describe("RecipientBrowsePage request workflow", () => {
@@ -912,25 +996,9 @@ describe("RecipientBrowsePage request workflow", () => {
     location: null,
   };
 
-  let requestsListener = null;
-
   beforeEach(() => {
-    requestsListener = null;
-    subscribeRecipientRequests.mockImplementation((_uid, onNext) => {
-      requestsListener = onNext;
-      return () => {
-        requestsListener = null;
-      };
-    });
     createFoodRequest.mockResolvedValue({ id: "request-1" });
-    cancelRequest.mockResolvedValue({});
   });
-
-  function emitRequests(rows) {
-    act(() => {
-      requestsListener?.(rows);
-    });
-  }
 
   async function openDialog(user) {
     await user.click(screen.getByRole("button", { name: "Request Food" }));
@@ -1294,191 +1362,231 @@ describe("RecipientBrowsePage request workflow", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("lists tracked requests with status pills and a cancel action", () => {
-    renderPage();
-    emitListings([BREAD]);
-    emitRequests([
-      {
-        id: "request-1",
-        foodName: "Prepared sandwiches",
-        businessName: "Green Leaf Cafe",
-        quantity: 2,
-        method: "pickup",
-        status: "pending",
-        createdAt: 200,
-        pickupStartTime: "2026-12-07T17:00",
-      },
-      {
-        id: "request-2",
-        foodName: "Garden salad",
-        businessName: "Green Leaf Cafe",
-        quantity: 1,
-        method: "delivery",
-        status: "completed",
-        createdAt: 100,
-        pickupStartTime: "2026-12-07T18:00",
-      },
-    ]);
+});
 
-    expect(screen.getByLabelText("2 requests")).toHaveTextContent("2");
-    expect(screen.getByText("Pending business approval")).toBeInTheDocument();
-    expect(screen.getByText("Completed")).toBeInTheDocument();
-    expect(screen.getByText(/Free delivery/)).toBeInTheDocument();
+describe("RecipientBrowsePage discovery", () => {
+  const NEAR = {
+    ...BREAD,
+    id: "listing-near",
+    foodName: "Nearby sourdough",
+    pickupLocation: { latitude: 40.7128, longitude: -74.006 },
+  };
+  const FAR = {
+    ...SALAD,
+    id: "listing-far",
+    foodName: "Far salad",
+    pickupLocation: { latitude: 40.7357, longitude: -74.1724 },
+  };
+  const SAVED_LOCATION = {
+    ...PROFILE,
+    location: { latitude: 40.7128, longitude: -74.006, formattedAddress: "Home" },
+  };
 
-    const cards = document.querySelectorAll(".recipient-request-card");
-    expect(cards).toHaveLength(2);
+  it("shows the Discover heading and mounts the active order tracker", () => {
+    const onNavigate = vi.fn();
+    renderPage(PROFILE, { onNavigate });
+
     expect(
-      within(cards[0]).getByRole("button", { name: "Cancel request" }),
+      screen.getByRole("heading", { name: "Discover available food" }),
     ).toBeInTheDocument();
+
+    expect(activeOrderTrackerMock).toHaveBeenCalled();
+    const props = activeOrderTrackerMock.mock.calls.at(-1)[0];
+    expect(props.profile).toMatchObject({ uid: "recipient-1", role: "recipient" });
+    expect(props.onNavigate).toBe(onNavigate);
+    expect(props.now).toBeInstanceOf(Date);
+  });
+
+  it("mounts the delivered-arrival popup with the account source", () => {
+    const onNavigate = vi.fn();
+    renderPage(PROFILE, { onNavigate });
+
+    expect(deliveryArrivedPopupMock).toHaveBeenCalled();
+    const props = deliveryArrivedPopupMock.mock.calls.at(-1)[0];
+    expect(props.profile).toMatchObject({ uid: "recipient-1" });
+    expect(props.onNavigate).toBe(onNavigate);
+  });
+
+  it("keeps the My orders entry out of the toolbar", () => {
+    renderPage(PROFILE);
+
     expect(
-      within(cards[1]).queryByRole("button", { name: "Cancel request" }),
+      screen.queryByRole("button", { name: /My orders/i }),
     ).not.toBeInTheDocument();
   });
 
-  it("shows the assigned volunteer for delivery requests only", () => {
-    renderPage();
-    emitListings([BREAD]);
-    emitRequests([
-      {
-        id: "request-named",
-        foodName: "Prepared sandwiches",
-        businessName: "Green Leaf Cafe",
-        quantity: 1,
-        method: "delivery",
-        status: "volunteer_assigned",
-        volunteerId: "volunteer-1",
-        volunteerName: "Maya Chen",
-        createdAt: 300,
-        pickupStartTime: "2026-12-07T17:00",
-      },
-      {
-        id: "request-id-only",
-        foodName: "Garden salad",
-        businessName: "Green Leaf Cafe",
-        quantity: 1,
-        method: "delivery",
-        status: "awaiting_volunteer",
-        volunteerId: "volunteer-2",
-        createdAt: 200,
-        pickupStartTime: "2026-12-07T18:00",
-      },
-      {
-        id: "request-pickup",
-        foodName: "Bread basket",
-        businessName: "Green Leaf Cafe",
-        quantity: 1,
-        method: "pickup",
-        status: "volunteer_assigned",
-        volunteerId: "volunteer-3",
-        volunteerName: "Robin Diaz",
-        createdAt: 100,
-        pickupStartTime: "2026-12-07T19:00",
-      },
-    ]);
+  it("sorts by distance and shows chips when a location is saved", () => {
+    renderPage(SAVED_LOCATION);
+    emitListings([FAR, NEAR]);
 
-    const cards = document.querySelectorAll(".recipient-request-card");
-    expect(cards).toHaveLength(3);
+    expect(screen.getByText("Nearest first")).toBeInTheDocument();
 
-    const named = cards[0].querySelector(".recipient-request-volunteer");
-    expect(named).toHaveTextContent("Volunteer: Maya Chen");
+    const cards = document.querySelectorAll(".recipient-food-card");
+    expect(within(cards[0]).getByText("Nearby sourdough")).toBeInTheDocument();
+    expect(within(cards[1]).getByText("Far salad")).toBeInTheDocument();
 
-    const idOnly = cards[1].querySelector(".recipient-request-volunteer");
-    expect(idOnly).toHaveTextContent("Volunteer assigned");
-
-    expect(cards[2].querySelector(".recipient-request-volunteer")).toBeNull();
+    const chips = document.querySelectorAll(".recipient-distance-chip");
+    expect(chips).toHaveLength(2);
+    expect(chips[0]).toHaveTextContent("0 m");
+    expect(chips[1]).toHaveTextContent(/^14\.\d km$/);
   });
 
-  it("renders the route map for a tracked delivery with both pins", async () => {
+  it("shows no distances or nearby note without a saved location", () => {
     renderPage();
+    emitListings([FAR, NEAR]);
+
+    expect(screen.queryByText("Nearest first")).not.toBeInTheDocument();
+    expect(document.querySelectorAll(".recipient-distance-chip")).toHaveLength(0);
+  });
+});
+
+describe("RecipientBrowsePage method preselect", () => {
+  const VERIFIED_WITH_ADDRESS = {
+    ...PROFILE,
+    eligibility: { status: "verified", eligibilityTypes: ["low-income"] },
+    location: {
+      formattedAddress: "5 Pine St",
+      apartment: "2B",
+      latitude: 40.7,
+      longitude: -73.9,
+    },
+  };
+
+  async function openDialog(user) {
+    await user.click(screen.getByRole("button", { name: "Request Food" }));
+    return screen.getByRole("dialog", { name: "Request Food" });
+  }
+
+  beforeEach(() => {
+    createFoodRequest.mockResolvedValue({ id: "request-1" });
+  });
+
+  it("preselects delivery when the header toggle is on delivery", async () => {
+    const user = userEvent.setup();
+    renderPage(VERIFIED_WITH_ADDRESS);
     emitListings([BREAD]);
-    emitRequests([
-      {
-        id: "request-map",
-        foodName: "Prepared sandwiches",
-        businessName: "Green Leaf Cafe",
-        quantity: 1,
-        method: "delivery",
-        status: "volunteer_assigned",
-        volunteerName: "Maya Chen",
-        createdAt: 300,
-        pickupStartTime: "2026-12-07T17:00",
-        pickupLocation: { latitude: 40.7411, longitude: -73.9897 },
-        deliveryLocation: { latitude: 40.71, longitude: -73.95 },
-      },
-    ]);
 
-    await waitFor(() =>
-      expect(
-        document.querySelector(".recipient-request-map"),
-      ).toBeInTheDocument(),
+    await user.click(screen.getByRole("button", { name: "Delivery" }));
+    const dialog = await openDialog(user);
+
+    expect(
+      within(dialog).getByRole("button", { name: "Free Delivery" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(
+      within(dialog).getByRole("button", { name: "Pickup" }),
+    ).toHaveAttribute("aria-pressed", "false");
+    expect(within(dialog).getByText("5 Pine St, 2B")).toBeInTheDocument();
+
+    await user.click(
+      within(dialog).getByRole("button", { name: "Confirm Food Request" }),
     );
-    expect(deliveryRouteMapMock).toHaveBeenCalled();
 
-    const props = deliveryRouteMapMock.mock.calls.at(-1)[0];
-    expect(props).toMatchObject({
-      pickup: { latitude: 40.7411, longitude: -73.9897 },
-      dropoff: { latitude: 40.71, longitude: -73.95 },
-      title: "Delivery route for Prepared sandwiches",
-      variant: "navigation",
+    await waitFor(() => expect(createFoodRequest).toHaveBeenCalledTimes(1));
+    expect(createFoodRequest.mock.calls[0][0]).toMatchObject({
+      method: "delivery",
+      deliveryAddress: expect.objectContaining({ formattedAddress: "5 Pine St" }),
     });
   });
 
-  it("asks for a volunteer before showing a route when pins are missing", () => {
-    renderPage();
-    emitListings([BREAD]);
-    emitRequests([
-      {
-        id: "request-no-pins",
-        foodName: "Garden salad",
-        businessName: "Green Leaf Cafe",
-        quantity: 1,
-        method: "delivery",
-        status: "awaiting_volunteer",
-        createdAt: 200,
-        pickupStartTime: "2026-12-07T18:00",
-        deliveryAddress: "5 Pine St",
-      },
-    ]);
-
-    expect(
-      screen.getByText("Route available once a volunteer accepts"),
-    ).toBeInTheDocument();
-    expect(document.querySelector(".recipient-request-map")).toBeNull();
-    expect(deliveryRouteMapMock).not.toHaveBeenCalled();
-  });
-
-  it("cancels a cancellable request through the service", async () => {
+  it("preselects pickup when the header toggle is on pickup", async () => {
     const user = userEvent.setup();
-    renderPage();
+    renderPage(VERIFIED_WITH_ADDRESS);
     emitListings([BREAD]);
-    emitRequests([
+
+    const dialog = await openDialog(user);
+
+    expect(
+      within(dialog).getByRole("button", { name: "Pickup" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(
+      within(dialog).getByRole("button", { name: "Free Delivery" }),
+    ).toHaveAttribute("aria-pressed", "false");
+
+    await user.click(
+      within(dialog).getByRole("button", { name: "Confirm Food Request" }),
+    );
+
+    await waitFor(() => expect(createFoodRequest).toHaveBeenCalledTimes(1));
+    expect(createFoodRequest.mock.calls[0][0]).toMatchObject({
+      method: "pickup",
+    });
+  });
+
+  it("still lets the recipient switch method inside the dialog", async () => {
+    const user = userEvent.setup();
+    renderPage(VERIFIED_WITH_ADDRESS);
+    emitListings([BREAD]);
+
+    await user.click(screen.getByRole("button", { name: "Delivery" }));
+    const dialog = await openDialog(user);
+
+    await user.click(within(dialog).getByRole("button", { name: "Pickup" }));
+
+    expect(
+      within(dialog).getByRole("button", { name: "Pickup" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(
+      within(dialog).getByRole("button", { name: "Free Delivery" }),
+    ).toHaveAttribute("aria-pressed", "false");
+
+    await user.click(
+      within(dialog).getByRole("button", { name: "Confirm Food Request" }),
+    );
+
+    await waitFor(() => expect(createFoodRequest).toHaveBeenCalledTimes(1));
+    expect(createFoodRequest.mock.calls[0][0]).toMatchObject({
+      method: "pickup",
+    });
+  });
+
+  it("preselects delivery for a listing without a pickup window", async () => {
+    const user = userEvent.setup();
+    renderPage(VERIFIED_WITH_ADDRESS);
+    emitListings([
       {
-        id: "request-1",
-        foodName: "Prepared sandwiches",
-        businessName: "Green Leaf Cafe",
-        quantity: 2,
-        method: "pickup",
-        status: "accepted",
-        createdAt: 200,
-        pickupStartTime: "2026-12-07T17:00",
+        ...BREAD,
+        id: "no-window",
+        foodName: "Surprise box",
+        pickupStartTime: undefined,
+        pickupEndTime: undefined,
       },
     ]);
 
-    await user.click(screen.getByRole("button", { name: "Cancel request" }));
+    const dialog = await openDialog(user);
 
-    await waitFor(() =>
-      expect(cancelRequest).toHaveBeenCalledWith("request-1", "recipient-1"),
-    );
+    expect(
+      within(dialog).getByRole("button", { name: "Free Delivery" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(
+      within(dialog).getByText(
+        "This listing has no pickup window, so free delivery is selected.",
+      ),
+    ).toBeInTheDocument();
+
+    // The note explains the fallback only; choosing again clears it.
+    await user.click(within(dialog).getByRole("button", { name: "Pickup" }));
+    expect(
+      within(dialog).queryByText(
+        "This listing has no pickup window, so free delivery is selected.",
+      ),
+    ).not.toBeInTheDocument();
   });
 
-  it("shows the empty state when there are no requests", () => {
-    renderPage();
+  it("falls back to pickup and says so when delivery is not available", async () => {
+    const user = userEvent.setup();
+    renderPage(PROFILE);
     emitListings([BREAD]);
-    emitRequests([]);
 
-    expect(screen.getByText("No requests yet")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Delivery" }));
+    const dialog = await openDialog(user);
+
     expect(
-      screen.getByText("Request food from a listing above."),
+      within(dialog).getByRole("button", { name: "Pickup" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(
+      within(dialog).getByText(
+        "Free delivery isn't available for this order, so pickup is selected.",
+      ),
     ).toBeInTheDocument();
   });
 });

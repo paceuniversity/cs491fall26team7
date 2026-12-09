@@ -1,0 +1,551 @@
+/* The volunteer driving screen. One white card fills the viewport under the
+   bottom bar: stage and destination at the top, the live map in the middle, the
+   one action pinned at the bottom. Same visual language as the delivery cards. */
+
+.volunteer-navigation {
+  --vn-teal: #17c59c;
+  --vn-deep: #0f766e;
+  --vn-ink: #12322a;
+  --vn-muted: #546a60;
+  --vn-border: #cfe1da;
+
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-sizing: border-box;
+  width: 100%;
+  /* The bottom bar is fixed and the body already reserves its height. */
+  min-height: calc(100vh - 96px);
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 22px 18px 26px;
+  color: var(--vn-ink);
+}
+
+.volunteer-navigation h1 {
+  margin: 0;
+  color: var(--vn-ink);
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+/* While the fullscreen map is open, the page behind the fixed overlay must not
+   scroll and let its hero drift back into view. */
+.volunteer-navigation--fullscreen {
+  overflow: hidden;
+}
+
+/* Logo + account circle, the same top row as the other volunteer pages. */
+.navigation-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 18px;
+  background: #ffffff;
+  border: 1px solid var(--vn-border);
+  border-radius: 20px;
+  box-shadow: 0 8px 24px rgb(36 61 50 / 8%);
+}
+
+.navigation-topbar .replate-logo {
+  flex-shrink: 0;
+  font-size: 26px;
+}
+
+.navigation-account {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 46px;
+  height: 46px;
+  color: var(--vn-teal);
+  font-size: 26px;
+  background: #e8f3ef;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background 160ms ease, transform 160ms ease;
+}
+
+.navigation-account:hover {
+  background: #d4eee5;
+  transform: scale(1.05);
+}
+
+.navigation-account:focus-visible {
+  outline: 3px solid #8eae92;
+  outline-offset: 2px;
+}
+
+.navigation-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.navigation-eyebrow {
+  margin: 0 0 2px;
+  color: var(--vn-deep);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.navigation-hero-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.navigation-headline {
+  margin: 0;
+  color: var(--vn-ink);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.navigation-destination {
+  margin: 0;
+  color: var(--vn-muted);
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* Secondary facts, one compact row instead of a wall of text. */
+.navigation-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  padding: 12px 16px;
+  background: #ffffff;
+  border: 1px solid var(--vn-border);
+  border-radius: 16px;
+  box-shadow: 0 4px 14px rgb(18 50 42 / 5%);
+}
+
+.navigation-details p {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  min-width: 0;
+}
+
+.navigation-detail-label {
+  color: var(--vn-muted);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.navigation-detail-value {
+  color: var(--vn-ink);
+  font-size: 0.84rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 42ch;
+}
+
+.navigation-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  color: #0f6b4f;
+  font-size: 0.8rem;
+  font-weight: 700;
+  background: #e9faf3;
+  border: 1px solid #b9e6d4;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+/* Green while the watch is running, amber when it is only off, red when the
+   browser has blocked it and the volunteer has to change a permission. */
+.navigation-live-pill--on {
+  color: #0f6b4f;
+  background: #e9faf3;
+  border-color: #b9e6d4;
+}
+
+.navigation-live-pill--off {
+  color: #6b4f14;
+  background: #fff8e8;
+  border-color: #ecd9a8;
+}
+
+.navigation-live-pill--blocked {
+  color: #7a3b2f;
+  background: #fff6f3;
+  border-color: #f0d3ca;
+}
+
+/* Delivery switcher: one chip per active delivery, the tracked one in teal. */
+.navigation-selector {
+  display: flex;
+  gap: 10px;
+  padding: 2px 2px 6px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.navigation-selector button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  padding: 9px 14px;
+  color: #41694c;
+  font: inherit;
+  font-size: 0.83rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  background: #ffffff;
+  border: 1px solid var(--vn-border);
+  border-radius: 999px;
+  box-shadow: 0 2px 8px rgb(18 50 42 / 6%);
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+
+.navigation-selector button:hover {
+  background: #f2fbf7;
+  border-color: #a9e8d3;
+}
+
+.navigation-selector button[aria-pressed="true"] {
+  color: #053f36;
+  background: #e6f7f1;
+  border-color: var(--vn-teal);
+  box-shadow: inset 0 0 0 1px var(--vn-teal);
+}
+
+.navigation-selector button:focus-visible {
+  outline: 3px solid #17c59c;
+  outline-offset: 2px;
+}
+
+.navigation-selector-stage {
+  color: #6b8177;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.navigation-selector button[aria-pressed="true"] .navigation-selector-stage {
+  color: var(--vn-deep);
+}
+
+/* The shared journey panel stretched into the page: it is the card, so the map
+   can grow between the header and the action bar instead of sitting at 240px. */
+.navigation-stage {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.volunteer-navigation .journey-panel--page {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 18px;
+  border-radius: 22px;
+  box-shadow: 0 10px 30px rgb(18 50 42 / 8%);
+}
+
+.volunteer-navigation .journey-panel--page .journey-panel-head h3 {
+  font-size: 1.3rem;
+}
+
+.volunteer-navigation .journey-panel--page .journey-destination {
+  font-size: 0.95rem;
+}
+
+.volunteer-navigation .journey-panel--page .journey-route-line {
+  font-size: 0.95rem;
+}
+
+/* min-height:0 at every level: a percentage chain with a min-content parent is
+   what collapsed the canvas to zero height in this project before. */
+.volunteer-navigation .journey-panel--page .journey-map-frame {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.volunteer-navigation .journey-panel--page .delivery-map {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0;
+}
+
+.volunteer-navigation .journey-panel--page .delivery-map-canvas,
+.volunteer-navigation .journey-panel--page .map-surface-fallback {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  /* A real box on every viewport; the flex chain above lets it grow. */
+  min-height: min(320px, 55vh);
+  border-radius: 16px;
+}
+
+/* The action bar sticks to the bottom of the viewport while the card scrolls,
+   and keeps clear of a home bar or rounded corner. */
+.volunteer-navigation .journey-actions--page {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin: 0 -6px -6px;
+  padding: 12px 6px calc(6px + env(safe-area-inset-bottom));
+  background: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 70%) 0%,
+    #ffffff 38%
+  );
+  border-top: 1px solid #e3efe9;
+}
+
+.volunteer-navigation .journey-panel--page .journey-primary {
+  min-height: 50px;
+  padding: 12px 22px;
+  font-size: 0.95rem;
+  border-radius: 14px;
+  box-shadow: 0 10px 22px rgb(15 118 110 / 24%);
+}
+
+/* Loading placeholder that reserves the card's shape, so the map and the
+   action bar never jump when the assigned deliveries arrive. */
+.navigation-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+  background: #ffffff;
+  border: 1px solid var(--vn-border);
+  border-radius: 22px;
+  box-shadow: 0 10px 30px rgb(18 50 42 / 7%);
+}
+
+.navigation-skeleton-chip,
+.navigation-skeleton-title,
+.navigation-skeleton-line,
+.navigation-skeleton-map {
+  display: block;
+  background: linear-gradient(90deg, #e6efe9, #f5faf7, #e6efe9);
+  background-size: 200% 100%;
+  border-radius: 999px;
+  animation: navigation-shimmer 1.2s ease-in-out infinite;
+}
+
+.navigation-skeleton-chip {
+  width: 92px;
+  height: 20px;
+}
+
+.navigation-skeleton-title {
+  width: 60%;
+  height: 22px;
+}
+
+.navigation-skeleton-line {
+  width: 42%;
+  height: 14px;
+}
+
+.navigation-skeleton-map {
+  width: 100%;
+  height: min(320px, 55vh);
+  border-radius: 16px;
+}
+
+.navigation-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@keyframes navigation-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .navigation-skeleton-chip,
+  .navigation-skeleton-title,
+  .navigation-skeleton-line,
+  .navigation-skeleton-map {
+    animation: none;
+  }
+}
+
+/* Compact banner: one line with an icon, the same shape as the rest of the app
+   uses for a load failure. */
+.navigation-alert,
+.navigation-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.4;
+  border-radius: 12px;
+}
+
+.navigation-alert i,
+.navigation-message i {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.navigation-alert {
+  color: #7a3b2f;
+  background: #fff6f3;
+  border: 1px solid #f0d3ca;
+}
+
+.navigation-message {
+  color: #0f6b4f;
+  background: #eafaf3;
+  border: 1px solid #b9e6d4;
+}
+
+/* Nothing accepted: a friendly panel, not an empty screen. */
+.navigation-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 52px 28px;
+  text-align: center;
+  background: #ffffff;
+  border: 1px solid var(--vn-border);
+  border-radius: 22px;
+  box-shadow: 0 10px 30px rgb(18 50 42 / 8%);
+}
+
+.navigation-empty-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  color: var(--vn-deep);
+  font-size: 1.7rem;
+  background: #e6f7f1;
+  border-radius: 50%;
+}
+
+.navigation-empty h2 {
+  margin: 0;
+  color: var(--vn-ink);
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+
+.navigation-empty p {
+  max-width: 46ch;
+  margin: 0;
+  color: var(--vn-muted);
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.navigation-empty-action {
+  margin-top: 6px;
+  padding: 12px 20px;
+  color: #ffffff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  background: var(--vn-deep);
+  border: 1px solid var(--vn-deep);
+  border-radius: 14px;
+  box-shadow: 0 8px 18px rgb(15 118 110 / 24%);
+}
+
+.navigation-empty-action:hover {
+  background: #0b5f59;
+}
+
+.navigation-empty-action:focus-visible {
+  outline: 3px solid #8eae92;
+  outline-offset: 2px;
+}
+
+@media (max-width: 700px) {
+  .volunteer-navigation {
+    gap: 12px;
+    padding: 16px 12px 20px;
+    min-height: calc(100vh - 84px);
+  }
+
+  .volunteer-navigation h1 {
+    font-size: 1.4rem;
+  }
+
+  .volunteer-navigation .journey-panel--page {
+    padding: 14px;
+    border-radius: 18px;
+  }
+
+  .volunteer-navigation .journey-panel--page .journey-primary {
+    flex: 1 1 100%;
+  }
+}
+
+/* Landscape phones: keep the header to one line so the map keeps its height. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .volunteer-navigation {
+    gap: 10px;
+    padding: 10px 12px 14px;
+  }
+
+  .navigation-eyebrow,
+  .navigation-details {
+    display: none;
+  }
+
+  .volunteer-navigation .journey-panel--page .delivery-map-canvas,
+  .volunteer-navigation .journey-panel--page .map-surface-fallback {
+    /* Same floor, but 55vh of a very short screen must not eat the header. */
+    min-height: min(320px, 55vh);
+  }
+}
+
+/* The multi-stop planner now lives on this page, above the live stage card. */
+.volunteer-navigation .volunteer-route {
+  margin: 0;
+}

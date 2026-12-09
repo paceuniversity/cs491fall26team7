@@ -1,0 +1,340 @@
+/* Minimal current-order card: headline, estimated arrival, step dashes.
+   Everything else about the order lives in the order window. */
+
+.active-order {
+  --order-teal: #17c59c;
+  --order-deep: #0f766e;
+  --order-ink: #12322a;
+  --order-muted: #546a60;
+  --order-border: #cfe1da;
+  --order-dash-idle: #dfe9e4;
+
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 22px;
+  padding: 18px;
+  background: linear-gradient(160deg, #f7fbfa, #ffffff);
+  border: 1px solid var(--order-border);
+  border-radius: 18px;
+  box-shadow: 0 6px 18px rgb(18 50 42 / 7%);
+  cursor: pointer;
+  transition: box-shadow 0.18s ease, transform 0.18s ease, border-color 0.18s ease;
+}
+
+.active-order:hover {
+  border-color: #b3d6c9;
+  box-shadow: 0 10px 24px rgb(18 50 42 / 11%);
+  transform: translateY(-1px);
+}
+
+.active-order:focus-visible {
+  outline: 3px solid #8eae92;
+  outline-offset: 3px;
+  box-shadow: 0 10px 24px rgb(18 50 42 / 11%);
+}
+
+/* Body: status, estimate and dashes on the left; the photo, food and business
+   cluster on the right. */
+
+.active-order-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+/* The basis keeps the status readable: the photo cluster can never squeeze this
+   column below ~180px, it can only shrink below that on a truly narrow screen. */
+.active-order-main {
+  display: flex;
+  flex: 1 1 180px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* Names then photo, so the image always finishes the row at the card edge. */
+.active-order-aside {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+  max-width: 220px;
+  margin-left: auto;
+}
+
+.active-order-aside-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  text-align: right;
+}
+
+/* Two-line clamps keep a long name from growing the card or pushing the photo. */
+.active-order-food {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--recipient-ink, #12322a);
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.25;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.active-order-business {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--recipient-muted, #546a60);
+  font-size: 0.85rem;
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* The photo is the last, always fully visible element of the row. */
+.active-order-aside .request-thumb {
+  flex-shrink: 0;
+}
+
+/* The one thing a recipient opens the app for. Plain black, no brand tint. */
+
+.active-order-headline {
+  margin: 0;
+  color: #111111;
+  font-size: clamp(1.4rem, 2.8vw, 1.95rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.active-order-eta {
+  margin: 0;
+  color: var(--order-muted);
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+/* Where the food is collected or delivered. Clamped so it never grows the card. */
+.active-order-pickup {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--recipient-muted, #546a60);
+  font-size: 0.84rem;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* Step dashes: one short bar per simplified step. */
+
+.active-order-progress {
+  position: relative;
+  margin-top: 2px;
+}
+
+/* A delivery now carries five dashes, so the row may wrap on a narrow card
+   instead of squashing or clipping a dash. */
+.active-order-dashes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.active-order-dash {
+  display: block;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 6px;
+  background: var(--order-dash-idle);
+  border-radius: 999px;
+  transition: background 0.25s ease, box-shadow 0.25s ease;
+}
+
+.active-order-dash--done {
+  background: var(--order-teal);
+}
+
+.active-order-dash--current {
+  background: var(--order-deep);
+  box-shadow: 0 0 0 3px rgb(23 197 156 / 18%);
+}
+
+/* Step names stay in the accessibility tree only; the dashes are decorative. */
+.active-order-step-names {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+  list-style: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .active-order-dash--current {
+    animation: active-order-pulse 1.8s ease-in-out infinite;
+  }
+}
+
+@keyframes active-order-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 3px rgb(23 197 156 / 18%);
+  }
+
+  50% {
+    opacity: 0.62;
+    box-shadow: 0 0 0 5px rgb(23 197 156 / 26%);
+  }
+}
+
+/* Loading skeleton: the same box and slot sizes as the real card. */
+
+.active-order--skeleton {
+  cursor: default;
+}
+
+.active-order--skeleton:hover {
+  border-color: var(--order-border);
+  box-shadow: 0 6px 18px rgb(18 50 42 / 7%);
+  transform: none;
+}
+
+.active-order-skeleton-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.active-order-skeleton-bar {
+  height: 12px;
+  background: #e6eeea;
+  border-radius: 8px;
+}
+
+.active-order-skeleton-bar--title {
+  width: 42%;
+}
+
+.active-order-skeleton-bar--headline {
+  width: 72%;
+  height: 24px;
+  margin: 2px 0 0;
+  border-radius: 10px;
+}
+
+.active-order-skeleton-bar--eta {
+  width: 52%;
+}
+
+.active-order-aside-text .active-order-skeleton-bar--title {
+  width: 84px;
+}
+
+.active-order-aside-text .active-order-skeleton-bar--business {
+  width: 68px;
+  margin-left: auto;
+}
+
+.active-order-skeleton-photo {
+  width: 88px;
+  height: 88px;
+  background: #e8f3ef;
+  border-radius: 14px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .active-order-skeleton-bar,
+  .active-order-skeleton-photo {
+    background-image: linear-gradient(
+      100deg,
+      #eaf2ef 30%,
+      #f7fbf9 50%,
+      #eaf2ef 70%
+    );
+    background-size: 200% 100%;
+    animation: active-order-shimmer 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes active-order-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .active-order {
+    padding: 16px;
+    gap: 6px;
+  }
+
+  .active-order-body {
+    gap: 12px;
+  }
+
+  .active-order-aside {
+    gap: 8px;
+    max-width: 180px;
+  }
+
+  .active-order-headline {
+    font-size: 1.3rem;
+  }
+
+  .active-order-dash {
+    width: 20px;
+    height: 5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .active-order,
+  .active-order:hover {
+    transition: none;
+    transform: none;
+  }
+
+  .active-order-dash {
+    transition: none;
+  }
+
+  .active-order-skeleton-bar,
+  .active-order-skeleton-photo {
+    animation: none;
+  }
+}
+
+/* One line of business name is enough once space is this tight. */
+@media (max-width: 480px) {
+  .active-order-business {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+}

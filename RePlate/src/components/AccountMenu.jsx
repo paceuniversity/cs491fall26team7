@@ -458,6 +458,25 @@ export default function AccountMenu({
 
       <div className="account-menu-role">{accountRoleLabel(role)} account</div>
 
+      {role === "recipient" && (
+        <button
+          type="button"
+          className="account-menu-row"
+          onClick={() => {
+            onClose?.();
+            onNavigate("my-requests");
+          }}
+        >
+          <span className="account-menu-row-icon" aria-hidden="true">
+            <i className="bi bi-receipt"></i>
+          </span>
+          <span className="account-menu-row-text">
+            <strong>My orders</strong>
+          </span>
+          <i className="bi bi-chevron-right" aria-hidden="true"></i>
+        </button>
+      )}
+
       <button
         type="button"
         className="account-menu-row"

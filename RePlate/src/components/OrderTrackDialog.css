@@ -1,0 +1,407 @@
+/* Tap-to-open order window. */
+
+.order-track-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgb(10 40 33 / 45%);
+}
+
+.order-track-backdrop {
+  position: absolute;
+  inset: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  cursor: default;
+}
+
+.order-track-card {
+  --order-teal: #17c59c;
+  --order-deep: #0f766e;
+  --order-green: #376f5b;
+  --order-ink: #12322a;
+  --order-muted: #546a60;
+  --order-border: #cfe1da;
+  --order-soft: #f1f8f6;
+
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 560px;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 10px 20px 22px;
+  background: #ffffff;
+  border-radius: 20px;
+  box-shadow: 0 20px 50px rgb(18 50 42 / 28%);
+  outline: none;
+}
+
+.order-track-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 0 10px;
+  background: #ffffff;
+}
+
+.order-track-handle {
+  width: 44px;
+  height: 5px;
+  background: #dbe8e2;
+  border-radius: 999px;
+}
+
+.order-track-close {
+  position: absolute;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  color: var(--order-ink);
+  font-size: 1rem;
+  background: var(--order-soft);
+  border: 1px solid var(--order-border);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.18s ease;
+}
+
+.order-track-close:hover {
+  background: #e8f3ef;
+}
+
+/* Compact header: a small photo beside the food and business names. */
+.order-track-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+/* The card prefix beats RequestThumb.css's 88px default whatever order the two
+   stylesheets end up in. */
+.order-track-card .order-track-header-thumb {
+  flex-shrink: 0;
+  width: 72px;
+  height: 72px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+
+.order-track-header-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.order-track-header-text h2 {
+  margin: 0;
+  overflow: hidden;
+  color: var(--order-ink);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.order-track-business {
+  margin: 0;
+  overflow: hidden;
+  color: var(--order-muted);
+  font-size: 0.95rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.order-track-meta,
+.order-track-address,
+.order-track-volunteer {
+  margin: 0;
+  color: var(--order-muted);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.order-track-status {
+  margin: 16px 0 10px;
+  color: var(--order-ink);
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.order-track-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 0;
+  margin: 0 0 16px;
+  padding: 0 0 14px;
+  list-style: none;
+  border-bottom: 1px solid var(--order-border);
+}
+
+.order-track-step {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 5px;
+  position: relative;
+  min-width: 0;
+  padding-right: 8px;
+}
+
+.order-track-step:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 8px;
+  left: 20px;
+  right: 4px;
+  height: 2px;
+  background: #e2ebe7;
+}
+
+.order-track-step--done:not(:last-child)::after {
+  background: var(--order-teal);
+}
+
+.order-track-step-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: #ffffff;
+  font-size: 0.62rem;
+  background: #e2ebe7;
+  border: 2px solid #e2ebe7;
+  border-radius: 999px;
+}
+
+.order-track-step--done .order-track-step-dot {
+  background: var(--order-teal);
+  border-color: var(--order-teal);
+}
+
+.order-track-step--current .order-track-step-dot {
+  background: #ffffff;
+  border-color: var(--order-teal);
+  box-shadow: 0 0 0 3px rgb(23 197 156 / 18%);
+}
+
+/* The terminal step of a finished order stays current and now carries a tick,
+   so the white dot needs a teal check mark instead of an invisible white one. */
+.order-track-step--current .order-track-step-dot {
+  color: var(--order-teal);
+}
+
+.order-track-step-label {
+  color: var(--order-muted);
+  font-size: 0.72rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.order-track-step--done .order-track-step-label {
+  color: var(--order-green);
+}
+
+.order-track-step--current .order-track-step-label {
+  color: var(--order-ink);
+  font-weight: 700;
+}
+
+.order-track-address,
+.order-track-volunteer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.order-track-address i,
+.order-track-volunteer i {
+  color: var(--order-teal);
+}
+
+.order-track-volunteer {
+  color: var(--order-green);
+  font-weight: 600;
+}
+
+.order-track-map {
+  margin: 12px 0 4px;
+}
+
+/* Holds the map and the pending chip so the chip can sit over the map without
+   taking up space of its own. */
+.order-track-map-frame {
+  position: relative;
+}
+
+/* Announced, never shifts the map: the corner Leaflet leaves free is top-right
+   (zoom top-left, attribution bottom-right, route summary below the canvas). */
+.order-track-route-pending {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 900;
+  margin: 0;
+  padding: 4px 10px;
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.4;
+  background: rgb(18 50 42 / 78%);
+  border-radius: 999px;
+  box-shadow: 0 4px 12px rgb(18 50 42 / 24%);
+  pointer-events: none;
+}
+
+.order-track-map .delivery-map {
+  margin: 0;
+}
+
+.order-track-map-waiting {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 8px 0 0;
+  color: var(--order-muted);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.order-track-map-waiting i {
+  color: var(--order-deep);
+}
+
+.order-track-map .location-toggle {
+  margin-top: 8px;
+}
+
+.order-track-map .delivery-map-canvas {
+  height: 260px;
+  min-height: 260px;
+  border-radius: 16px;
+}
+
+.order-track-map-empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 16px 18px;
+  color: var(--order-muted);
+  font-size: 0.84rem;
+  line-height: 1.5;
+  background: var(--order-soft);
+  border: 1px dashed var(--order-border);
+  border-radius: 16px;
+}
+
+.order-track-map-empty i {
+  color: var(--order-teal);
+}
+
+.order-track-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.order-track-primary {
+  min-height: 44px;
+  padding: 10px 20px;
+  color: #ffffff;
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 700;
+  background: var(--order-green);
+  border: 1px solid var(--order-green);
+  border-radius: 13px;
+  box-shadow: 0 8px 18px rgb(55 111 91 / 20%);
+  cursor: pointer;
+  transition: background 0.18s ease;
+}
+
+.order-track-primary:hover {
+  background: #2f5f4e;
+}
+
+.order-track-quiet {
+  padding: 10px 14px;
+  color: var(--order-muted);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  background: transparent;
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.order-track-quiet:hover {
+  color: var(--order-deep);
+  background: var(--order-soft);
+}
+
+.order-track-card button:focus-visible {
+  outline: 3px solid #8eae92;
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .order-track-overlay {
+    padding: 10px;
+  }
+
+  .order-track-card {
+    max-height: 94vh;
+    padding: 8px 16px 18px;
+  }
+
+  .order-track-header {
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .order-track-status {
+    font-size: 1.2rem;
+  }
+
+  .order-track-map .delivery-map-canvas {
+    height: 200px;
+    min-height: 200px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .order-track-close,
+  .order-track-primary {
+    transition: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .order-track-card .order-track-header-thumb {
+    width: 64px;
+    height: 64px;
+  }
+}
