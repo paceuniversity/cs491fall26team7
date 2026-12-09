@@ -51,6 +51,13 @@ const ROLES = [
 
 const YEAR = new Date().getFullYear();
 
+// "Browse food" is only open to signed-in recipients; everyone else is sent to
+// the recipient sign-up page so the link lands somewhere useful instead of
+// being bounced back home by RoleRoute.
+function browseTarget(profile) {
+  return profile?.role === "recipient" ? "browse" : "register";
+}
+
 function prefersReducedMotion() {
   return (
     typeof window !== "undefined" &&
@@ -90,7 +97,7 @@ export default function HomePage({ setPage, profile }) {
           <RePlateLogo className="replate-logo--header" />
 
           <nav className="home-nav-links" aria-label="Homepage sections">
-            <button type="button" onClick={() => setPage("browse")}>
+            <button type="button" onClick={() => setPage(browseTarget(profile))}>
               Browse food
             </button>
             <button
@@ -154,7 +161,7 @@ export default function HomePage({ setPage, profile }) {
               <button
                 type="button"
                 className="home-primary-button home-primary-button--large"
-                onClick={() => setPage("browse")}
+                onClick={() => setPage(browseTarget(profile))}
               >
                 Explore available food
               </button>
@@ -166,14 +173,18 @@ export default function HomePage({ setPage, profile }) {
                 Get started
               </button>
             </div>
-            <button
-              type="button"
-              className="home-quiet-link"
-              onClick={() => setPage("business")}
-            >
-              I run a business
-              <i className="bi bi-arrow-right" aria-hidden="true"></i>
-            </button>
+            {/* The public lander still recruits businesses; a signed-in
+                neighbour (the recipient home) is not invited to run one. */}
+            {!profile && (
+              <button
+                type="button"
+                className="home-quiet-link"
+                onClick={() => setPage("business")}
+              >
+                I run a business
+                <i className="bi bi-arrow-right" aria-hidden="true"></i>
+              </button>
+            )}
           </div>
 
           <div
@@ -315,7 +326,7 @@ export default function HomePage({ setPage, profile }) {
           </div>
 
           <nav className="home-footer-links" aria-label="Footer">
-            <button type="button" onClick={() => setPage("browse")}>
+            <button type="button" onClick={() => setPage(browseTarget(profile))}>
               Browse food
             </button>
             <button type="button" onClick={() => setPage("register")}>

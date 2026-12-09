@@ -1,0 +1,576 @@
+/* The navigation panel for one assigned delivery: stage chip, destination, the
+   drive that is left, the map, and one action. Same card language as the
+   recipient tracker, one step denser. */
+
+.journey-panel {
+  --journey-teal: #17c59c;
+  --journey-deep: #0f766e;
+  --journey-ink: #12322a;
+  --journey-muted: #546a60;
+  --journey-border: #cfe1da;
+
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 0 18px;
+  padding: 16px 18px;
+  background: linear-gradient(160deg, #f7fbfa, #ffffff);
+  border: 1px solid var(--journey-border);
+  border-radius: 18px;
+  box-shadow: 0 6px 18px rgb(18 50 42 / 7%);
+}
+
+/* The compact card is the default list look; the page variant overrides the
+   sizing when the panel becomes the whole screen. */
+.journey-panel--card {
+  margin: 0 0 18px;
+}
+
+.journey-panel-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+/* Stage 1 is the lighter teal, stage 2 the deep green: the two halves of the
+   job should never be mistaken for each other at a glance. */
+.journey-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  border-radius: 999px;
+}
+
+.journey-chip--stage-1 {
+  color: #053f36;
+  background: #d8f7ec;
+  border: 1px solid #a9e8d3;
+}
+
+.journey-chip--stage-2 {
+  color: #eaf6f0;
+  background: #1f4d3a;
+  border: 1px solid #1f4d3a;
+}
+
+.journey-panel-head h3 {
+  margin: 0;
+  color: var(--journey-ink);
+  font-size: 1.02rem;
+  font-weight: 700;
+}
+
+.journey-destination {
+  margin: 0;
+  color: var(--journey-muted);
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.journey-route {
+  min-height: 20px;
+}
+
+.journey-route-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--journey-deep);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.journey-route-line i {
+  color: #7fa989;
+}
+
+.journey-route-line--muted {
+  color: var(--journey-muted);
+  font-weight: 500;
+}
+
+.journey-skeleton {
+  display: block;
+  width: 170px;
+  height: 11px;
+  background: linear-gradient(90deg, #e6efe9, #f5faf7, #e6efe9);
+  background-size: 200% 100%;
+  border-radius: 999px;
+  animation: journey-shimmer 1.2s ease-in-out infinite;
+}
+
+.journey-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.journey-location {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  color: #7a3b2f;
+  font-size: 0.82rem;
+  font-weight: 600;
+  background: #fff6f3;
+  border: 1px solid #f0d3ca;
+  border-radius: 12px;
+}
+
+.journey-location--muted {
+  color: var(--journey-muted);
+  background: #f4f8f6;
+  border-color: var(--journey-border);
+  font-weight: 500;
+}
+
+.journey-enable {
+  padding: 6px 12px;
+  color: #0a647d;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  background: #ffffff;
+  border: 1px solid #b9d6cb;
+  border-radius: 10px;
+}
+
+.journey-enable:focus-visible {
+  outline: 3px solid #8eae92;
+  outline-offset: 2px;
+}
+
+.journey-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.journey-primary {
+  padding: 10px 16px;
+  color: #ffffff;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  background: var(--journey-deep);
+  border: 1px solid var(--journey-deep);
+  border-radius: 12px;
+}
+
+.journey-primary:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.journey-primary:focus-visible {
+  outline: 3px solid #8eae92;
+  outline-offset: 2px;
+}
+
+.journey-empty {
+  margin: 0;
+  color: var(--journey-muted);
+  font-size: 0.84rem;
+  font-weight: 500;
+}
+
+@keyframes journey-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .journey-skeleton {
+    animation: none;
+  }
+}
+
+/* Arrival: the distance line is replaced, a banner names the place, and the one
+   action gets the emphasis it has earned. */
+.journey-route-line--arrived {
+  color: #0f6b4f;
+}
+
+.journey-refresh-note {
+  margin: 4px 0 0;
+  color: #60756a;
+  font-size: 0.76rem;
+  font-weight: 500;
+}
+
+.journey-arrived {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  color: #053f36;
+  font-size: 0.86rem;
+  font-weight: 700;
+  background: #d8f7ec;
+  border: 1px solid #a9e8d3;
+  border-radius: 12px;
+}
+
+.journey-arrived i {
+  color: #0f766e;
+}
+
+.journey-primary--arrived {
+  background: #0f6b4f;
+  border-color: #0f6b4f;
+  box-shadow: 0 8px 20px rgb(15 107 79 / 28%);
+}
+
+/* The always-on route diagnostic: what the map is actually drawing. */
+.journey-diag {
+  margin: 0;
+  color: #7c8b83;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+/* The map plus its fullscreen trigger. The trigger is a transparent button over
+   the whole canvas, so clicking the map anywhere opens the large view, and the
+   hint pill inside it names that action. */
+.journey-map-frame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.journey-map-open {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: zoom-in;
+  background: transparent;
+  border: 0;
+  border-radius: 18px;
+}
+
+.journey-map-open:focus-visible {
+  outline: 3px solid #17c59c;
+  outline-offset: -3px;
+}
+
+.journey-map-open-hint {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  color: #0b3b30;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  background: rgb(255 255 255 / 92%);
+  border: 1px solid #bfe3d6;
+  border-radius: 999px;
+  box-shadow: 0 6px 16px rgb(10 40 33 / 16%);
+  pointer-events: none;
+}
+
+.journey-map-open-hint i {
+  color: #0f766e;
+  font-size: 0.8rem;
+}
+
+/* Fullscreen map: the same overlay conventions as the business dashboard's
+   expanded map (dark backdrop, one dialog, Esc and backdrop close it), with the
+   HUD floating over the canvas on a soft dark gradient. */
+.journey-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  box-sizing: border-box;
+  /* Every edge keeps clear of a notch, a home bar or rounded corners. */
+  padding: calc(16px + env(safe-area-inset-top))
+    calc(16px + env(safe-area-inset-right))
+    calc(16px + env(safe-area-inset-bottom))
+    calc(16px + env(safe-area-inset-left));
+  background: rgb(10 34 28 / 62%);
+}
+
+.journey-fullscreen-dialog {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  width: 100%;
+  max-width: min(1200px, 100%);
+  min-height: 0;
+  overflow: hidden;
+  background: #0b241d;
+  border-radius: 20px;
+  box-shadow: 0 26px 70px rgb(8 30 24 / 45%);
+}
+
+.journey-fullscreen-dialog:focus {
+  outline: none;
+}
+
+.journey-fullscreen-map {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.journey-fullscreen-hud {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 5;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  box-sizing: border-box;
+  padding: 16px 16px 48px;
+  color: #ffffff;
+  background: linear-gradient(
+    180deg,
+    rgb(8 30 24 / 88%) 0%,
+    rgb(8 30 24 / 62%) 55%,
+    rgb(8 30 24 / 0%) 100%
+  );
+  pointer-events: none;
+}
+
+.journey-fullscreen-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.journey-fullscreen-hud h2 {
+  margin: 0;
+  color: #ffffff;
+  font-size: 1.02rem;
+  font-weight: 700;
+  text-shadow: 0 1px 6px rgb(0 0 0 / 35%);
+}
+
+.journey-fullscreen-destination {
+  margin: 0;
+  color: rgb(255 255 255 / 88%);
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.journey-fullscreen-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 0;
+  color: #d8f7ec;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.journey-fullscreen-summary i {
+  color: #a7e3d2;
+}
+
+.journey-fullscreen-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  color: #ffffff;
+  font: inherit;
+  pointer-events: auto;
+  cursor: pointer;
+  background: rgb(255 255 255 / 18%);
+  border: 1px solid rgb(255 255 255 / 40%);
+  border-radius: 50%;
+  backdrop-filter: blur(6px);
+}
+
+.journey-fullscreen-close:hover {
+  background: rgb(255 255 255 / 30%);
+}
+
+.journey-fullscreen-close:focus-visible,
+.journey-fullscreen-close-bottom:focus-visible {
+  outline: 3px solid #17c59c;
+  outline-offset: 2px;
+}
+
+/* One-handed exit: the same close action at thumb height, over the map. */
+.journey-fullscreen-foot {
+  position: absolute;
+  inset: auto 0 0 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-sizing: border-box;
+  padding: 26px 16px calc(14px + env(safe-area-inset-bottom));
+  background: linear-gradient(
+    0deg,
+    rgb(8 30 24 / 82%) 0%,
+    rgb(8 30 24 / 0%) 100%
+  );
+  pointer-events: none;
+}
+
+.journey-fullscreen-hint {
+  color: rgb(255 255 255 / 76%);
+  font-size: 0.76rem;
+  font-weight: 500;
+}
+
+.journey-fullscreen-close-bottom {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  color: #053f36;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  pointer-events: auto;
+  cursor: pointer;
+  background: rgb(255 255 255 / 94%);
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: 999px;
+  box-shadow: 0 10px 24px rgb(0 0 0 / 28%);
+}
+
+.journey-fullscreen-close-bottom i {
+  color: #0f766e;
+}
+
+/* The map is a stack of percentage boxes, so as a flex item its max-content
+   width is zero: every level below grows and keeps a real height, otherwise
+   Mapbox measures and paints into a 0px canvas and the dialog shows white. */
+.journey-fullscreen-map .delivery-map,
+.journey-fullscreen-map .delivery-map-canvas,
+.journey-fullscreen-map .map-surface-fallback {
+  display: flex;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: min(320px, 55vh);
+  margin: 0;
+  border-radius: 0;
+}
+
+.journey-fullscreen-map .delivery-map {
+  flex-direction: column;
+}
+
+/* Zoom buttons sit below the HUD strip so they stay tappable. */
+.journey-fullscreen-map .mapboxgl-ctrl-top-right {
+  top: 88px;
+  z-index: 6;
+}
+
+@media (max-width: 640px) {
+  .journey-fullscreen {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+      env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  .journey-fullscreen-dialog {
+    border-radius: 0;
+    max-width: 100%;
+  }
+
+  .journey-fullscreen-hud {
+    padding: 14px 14px 44px;
+  }
+
+  .journey-fullscreen-foot {
+    padding: 22px 14px calc(12px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Landscape phones: the HUD is a strip, and the canvas keeps a real height
+   instead of collapsing under the header. */
+@media (max-height: 520px) {
+  .journey-fullscreen {
+    padding: calc(6px + env(safe-area-inset-top))
+      calc(6px + env(safe-area-inset-right))
+      calc(6px + env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left));
+  }
+
+  .journey-fullscreen-hud {
+    padding: 8px 12px 32px;
+  }
+
+  .journey-fullscreen-summary {
+    margin-top: 0;
+    font-size: 0.8rem;
+  }
+
+  .journey-fullscreen-hint {
+    display: none;
+  }
+
+  .journey-fullscreen-foot {
+    justify-content: flex-end;
+    padding: 16px 12px calc(10px + env(safe-area-inset-bottom));
+  }
+
+  .journey-fullscreen-map .delivery-map,
+  .journey-fullscreen-map .delivery-map-canvas,
+  .journey-fullscreen-map .map-surface-fallback {
+    min-height: 200px;
+  }
+}
+
+/* Subtle provider note: only shown when the keyless fallback answered. */
+.journey-provider-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: #60756a;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.journey-provider-note i {
+  color: #7fa989;
+  font-size: 0.8rem;
+}

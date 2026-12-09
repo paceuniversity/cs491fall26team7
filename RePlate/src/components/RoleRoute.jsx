@@ -1,23 +1,19 @@
+import { useEffect } from "react";
 import { canAccessPage } from "../domain/Permissions";
 
+// The only page an unauthorised visitor is sent to. Kept as a constant so the
+// redirect target and the "already there" guard cannot drift apart.
+const REDIRECT_PAGE = "home";
+
+// Pages are gated with the single tested policy in domain/Permissions.js, so the
+// nav filter and the route guard can never disagree about a page.
 export default function RoleRoute({ profile, page, setPage, children }) {
-  if (!canAccessPage(profile, page)) {
-    return (
-      <main className="container py-5 text-center">
-        <h1>Access Denied</h1>
+  const allowed = canAccessPage(profile, page);
 
-        <p role="alert">You do not have permission to access this page.</p>
+  useEffect(() => {
+    if (allowed || page === REDIRECT_PAGE) return;
+    if (typeof setPage === "function") setPage(REDIRECT_PAGE);
+  }, [allowed, page, setPage]);
 
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={() => setPage(profile ? "home" : "login")}
-        >
-          {profile ? "Return Home" : "Log In"}
-        </button>
-      </main>
-    );
-  }
-
-  return children;
+  return allowed ? children : null;
 }

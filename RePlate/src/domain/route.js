@@ -1,70 +1,6 @@
-// Driving directions from the public OSRM demo server. It is free, needs no API
-// key or billing account, and is used read-only. The demo server is rate
-// limited, so callers must treat any failure as "no route" and fall back to the
-// straight line between the two pins.
-
-export const OSRM_ROUTE_BASE =
-  "https://router.project-osrm.org/route/v1/driving";
-
-const COORDINATE_DECIMALS = 5;
-
-function hasFiniteCoordinates(point) {
-  return (
-    Boolean(point) &&
-    Number.isFinite(point.latitude) &&
-    Number.isFinite(point.longitude)
-  );
-}
-
-function formatCoordinate(value) {
-  return value.toFixed(COORDINATE_DECIMALS);
-}
-
-export function buildRouteUrl(pickup, dropoff) {
-  if (!hasFiniteCoordinates(pickup) || !hasFiniteCoordinates(dropoff)) {
-    return null;
-  }
-
-  const from = `${formatCoordinate(pickup.longitude)},${formatCoordinate(pickup.latitude)}`;
-  const to = `${formatCoordinate(dropoff.longitude)},${formatCoordinate(dropoff.latitude)}`;
-
-  return `${OSRM_ROUTE_BASE}/${from};${to}?overview=full&geometries=geojson`;
-}
-
-function toLatLonPair(pair) {
-  if (!Array.isArray(pair) || pair.length < 2) return null;
-
-  const [longitude, latitude] = pair;
-  if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) return null;
-  if (latitude < -90 || latitude > 90) return null;
-  if (longitude < -180 || longitude > 180) return null;
-
-  return [latitude, longitude];
-}
-
-// OSRM returns GeoJSON [longitude, latitude] pairs; Leaflet wants [lat, lng].
-export function parseOsrmRoute(payload) {
-  if (!payload || payload.code !== "Ok") return null;
-
-  const route = Array.isArray(payload.routes) ? payload.routes[0] : null;
-  if (!route) return null;
-
-  const coordinates = route.geometry?.coordinates;
-  if (!Array.isArray(coordinates) || coordinates.length < 2) return null;
-
-  const points = [];
-  for (const pair of coordinates) {
-    const point = toLatLonPair(pair);
-    if (!point) return null;
-    points.push(point);
-  }
-
-  return {
-    points,
-    distanceMeters: Number.isFinite(route.distance) ? route.distance : null,
-    durationSeconds: Number.isFinite(route.duration) ? route.duration : null,
-  };
-}
+// Route display helpers. The driving directions themselves live in
+// domain/mapboxDirections and services/directionsService; this module only
+// formats what those return, so a card never has to know the router.
 
 function formatDistance(meters) {
   if (!Number.isFinite(meters) || meters < 0) return "";
@@ -82,10 +18,57 @@ function formatDuration(seconds) {
   return `${minutes} min drive`;
 }
 
-// Always says "drive" so nobody reads the time as a walking or transit estimate.
+// "drive" belongs to the duration, so it only appears when there is one: a
+// distance on its own never claims a travel mode.
 export function formatRouteSummary(distanceMeters, durationSeconds) {
   const parts = [formatDistance(distanceMeters), formatDuration(durationSeconds)]
     .filter(Boolean);
 
   return parts.join(" · ");
+}
+
+const CLOCK_FORMAT = new Intl.DateTimeFormat("en-US", {
+  hour: "numeric",
+  minute: "2-digit",
+});
+
+const MILLISECONDS_PER_MINUTE = 60 * 1000;
+
+// Accepts a Date, an epoch number, an ISO string or a Firestore timestamp so
+// callers never have to normalise the clock first.
+function toInstant(now) {
+  if (now instanceof Date) {
+    const time = now.getTime();
+    return Number.isFinite(time) ? time : null;
+  }
+  if (typeof now === "number") return Number.isFinite(now) ? now : null;
+  if (typeof now === "string") {
+    const parsed = Date.parse(now);
+    return Number.isNaN(parsed) ? null : parsed;
+  }
+  if (now && typeof now.toMillis === "function") {
+    const millis = now.toMillis();
+    return Number.isFinite(millis) ? millis : null;
+  }
+  if (now && typeof now.seconds === "number") {
+    return Number.isFinite(now.seconds) ? now.seconds * 1000 : null;
+  }
+
+  return null;
+}
+
+// Local clock time the driver is expected to arrive. Minutes are rounded up so
+// the promised minute is never earlier than the real arrival, and an unusable
+// duration yields "" instead of a guess.
+export function formatArrivalTime(now, durationSeconds) {
+  if (!Number.isFinite(durationSeconds) || durationSeconds < 0) return "";
+
+  const start = toInstant(now);
+  if (start === null) return "";
+
+  const arrival = start + durationSeconds * 1000;
+  const roundedUp =
+    Math.ceil(arrival / MILLISECONDS_PER_MINUTE) * MILLISECONDS_PER_MINUTE;
+
+  return CLOCK_FORMAT.format(new Date(roundedUp));
 }

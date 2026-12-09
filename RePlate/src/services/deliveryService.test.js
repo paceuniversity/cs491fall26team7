@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getDocs, runTransaction, where } from "firebase/firestore";
+import { collection, getDocs, onSnapshot, runTransaction, where } from "firebase/firestore";
 import {
   acceptDeliveryRequest,
   getAssignedDeliveries,
   getAvailableDeliveryOpportunities,
   getCompletedDeliveries,
+  shareVolunteerLocation,
+  subscribeBusinessDeliveries,
   updateDeliveryStatus,
 } from "./deliveryService";
 
@@ -14,6 +16,7 @@ vi.mock("firebase/firestore", () => ({
   collection: vi.fn((_db, name) => ({ __type: "collection", name })),
   doc: vi.fn((_db, collectionName, id) => ({ __type: "doc", collectionName, id })),
   getDocs: vi.fn(),
+  onSnapshot: vi.fn(),
   query: vi.fn((ref, ...constraints) => ({ __type: "query", ref, constraints })),
   runTransaction: vi.fn(),
   serverTimestamp: vi.fn(() => "timestamp"),
@@ -324,5 +327,214 @@ describe("delivery listings", () => {
 
     await expect(getAssignedDeliveries("")).resolves.toEqual([]);
     await expect(getCompletedDeliveries("")).resolves.toEqual([]);
+  });
+});
+
+describe("shareVolunteerLocation", () => {
+  const FIX = { latitude: 40.73, longitude: -73.97 };
+  const IN_PROGRESS = {
+    status: "accepted",
+    volunteerId: "volunteer-1",
+    requestId: "request-1",
+  };
+
+  it("writes the location on the delivery and the parent request", async () => {
+    const transaction = mockTransaction({
+      "deliveryRequests/delivery-1": { ...IN_PROGRESS },
+      "foodRequests/request-1": { status: "volunteer_assigned" },
+    });
+
+    const shared = await shareVolunteerLocation("delivery-1", "volunteer-1", FIX);
+
+    expect(transaction.update).toHaveBeenCalledTimes(2);
+    expect(transaction.update.mock.calls[0]).toEqual([
+      expect.objectContaining({ collectionName: "deliveryRequests", id: "delivery-1" }),
+      {
+        volunteerLocation: {
+          latitude: 40.73,
+          longitude: -73.97,
+          updatedAt: "timestamp",
+        },
+        updatedAt: "timestamp",
+      },
+    ]);
+    expect(transaction.update.mock.calls[1]).toEqual([
+      expect.objectContaining({ collectionName: "foodRequests", id: "request-1" }),
+      {
+        volunteerLocation: {
+          latitude: 40.73,
+          longitude: -73.97,
+          updatedAt: "timestamp",
+        },
+        updatedAt: "timestamp",
+      },
+    ]);
+    expect(shared.volunteerLocation).toMatchObject(FIX);
+  });
+
+  it("skips the parent write when the delivery has no requestId", async () => {
+    const transaction = mockTransaction({
+      "deliveryRequests/delivery-2": { ...IN_PROGRESS, requestId: undefined },
+    });
+
+    await shareVolunteerLocation("delivery-2", "volunteer-1", FIX);
+
+    expect(transaction.update).toHaveBeenCalledTimes(1);
+    expect(transaction.update.mock.calls[0][0]).toMatchObject({
+      collectionName: "deliveryRequests",
+    });
+  });
+
+  it("refuses another volunteer's delivery without writing", async () => {
+    const transaction = mockTransaction({
+      "deliveryRequests/delivery-1": { ...IN_PROGRESS },
+    });
+
+    await expect(
+      shareVolunteerLocation("delivery-1", "volunteer-2", FIX),
+    ).rejects.toThrow("Only the assigned volunteer can share this location.");
+    expect(transaction.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses a delivery that is not in progress", async () => {
+    const transaction = mockTransaction({
+      "deliveryRequests/delivery-3": {
+        ...IN_PROGRESS,
+        status: "delivered",
+      },
+    });
+
+    await expect(
+      shareVolunteerLocation("delivery-3", "volunteer-1", FIX),
+    ).rejects.toThrow("This delivery is not in progress.");
+    expect(transaction.update).not.toHaveBeenCalled();
+  });
+
+  it("rejects invalid coordinates before any transaction", async () => {
+    mockTransaction({});
+
+    await expect(
+      shareVolunteerLocation("delivery-1", "volunteer-1", {
+        latitude: 40.73,
+        longitude: Number.NaN,
+      }),
+    ).rejects.toThrow("A valid location is required.");
+    await expect(
+      shareVolunteerLocation("delivery-1", "volunteer-1", {}),
+    ).rejects.toThrow("A valid location is required.");
+    expect(runTransaction).not.toHaveBeenCalled();
+  });
+});
+describe("subscribeBusinessDeliveries", () => {
+  it("watches the business's deliveries with one equality filter", () => {
+    onSnapshot.mockReturnValue(vi.fn());
+
+    subscribeBusinessDeliveries("business-1", vi.fn(), vi.fn());
+
+    expect(collection).toHaveBeenCalledWith(expect.anything(), "deliveryRequests");
+    expect(where).toHaveBeenCalledTimes(1);
+    expect(where).toHaveBeenCalledWith("businessId", "==", "business-1");
+    expect(onSnapshot).toHaveBeenCalledTimes(1);
+  });
+
+  it("maps the rows and sorts them newest first by updatedAt", () => {
+    onSnapshot.mockReturnValue(vi.fn());
+    const onNext = vi.fn();
+
+    subscribeBusinessDeliveries("business-1", onNext, vi.fn());
+
+    const snapshot = docsSnapshot([
+      {
+        id: "d-old",
+        businessId: "business-1",
+        status: "accepted",
+        updatedAt: 1_000,
+        foodSummary: "Prepared sandwiches",
+      },
+      {
+        id: "d-new",
+        businessId: "business-1",
+        status: "picked-up",
+        updatedAt: 2_000,
+        foodSummary: "Prepared sandwiches",
+      },
+    ]);
+
+    onSnapshot.mock.calls[0][1](snapshot);
+
+    const [deliveries] = onNext.mock.calls[0];
+    expect(deliveries.map((delivery) => delivery.id)).toEqual(["d-new", "d-old"]);
+    expect(deliveries[0]).toMatchObject({
+      id: "d-new",
+      businessId: "business-1",
+      status: "picked-up",
+      updatedAt: 2_000,
+      foodSummary: "Prepared sandwiches",
+    });
+    expect(deliveries[1]).toMatchObject({
+      id: "d-old",
+      businessId: "business-1",
+      status: "accepted",
+      updatedAt: 1_000,
+    });
+    // The snapshot's own array keeps its order.
+    expect(snapshot.docs.map((deliveryDocument) => deliveryDocument.id)).toEqual([
+      "d-old",
+      "d-new",
+    ]);
+  });
+
+  it("reads Timestamp shapes and keeps unreadable timestamps last", () => {
+    onSnapshot.mockReturnValue(vi.fn());
+    const onNext = vi.fn();
+
+    subscribeBusinessDeliveries("business-1", onNext, vi.fn());
+
+    onSnapshot.mock.calls[0][1](
+      docsSnapshot([
+        { id: "no-time", businessId: "business-1", status: "available" },
+        { id: "millis", businessId: "business-1", status: "delivered", updatedAt: { toMillis: () => 3_000 } },
+        { id: "seconds", businessId: "business-1", status: "accepted", updatedAt: { seconds: 2 } },
+        { id: "iso", businessId: "business-1", status: "picked-up", updatedAt: "1970-01-01T00:00:01Z" },
+      ]),
+    );
+
+    const [deliveries] = onNext.mock.calls[0];
+    expect(deliveries.map((delivery) => delivery.id)).toEqual([
+      "millis",
+      "seconds",
+      "iso",
+      "no-time",
+    ]);
+  });
+
+  it("does not subscribe without a business id", () => {
+    const stop = subscribeBusinessDeliveries("", vi.fn(), vi.fn());
+
+    expect(onSnapshot).not.toHaveBeenCalled();
+    expect(typeof stop).toBe("function");
+    expect(() => stop()).not.toThrow();
+  });
+
+  it("returns the Firestore unsubscribe", () => {
+    const unsubscribe = vi.fn();
+    onSnapshot.mockReturnValue(unsubscribe);
+
+    const stop = subscribeBusinessDeliveries("business-1", vi.fn(), vi.fn());
+    stop();
+
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it("forwards onError untouched", () => {
+    onSnapshot.mockReturnValue(vi.fn());
+    const onError = vi.fn();
+    const failure = new Error("permission denied");
+
+    subscribeBusinessDeliveries("business-1", vi.fn(), onError);
+
+    expect(onSnapshot.mock.calls[0][2]).toBe(onError);
+    onSnapshot.mock.calls[0][2](failure);
+    expect(onError).toHaveBeenCalledWith(failure);
   });
 });

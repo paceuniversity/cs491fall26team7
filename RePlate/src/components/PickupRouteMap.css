@@ -1,0 +1,189 @@
+/* One route map, two sizes: the order card's inline map and the dialog's. */
+
+.pickup-route-map {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 2px 0 0;
+}
+
+/* The card: a map big enough to read and to pan, 240 px on the narrowest
+   phones. The dialog: the large view. */
+.pickup-route-map--inline {
+  --pickup-map-height: 260px;
+  --pickup-map-min-height: 260px;
+}
+
+.pickup-route-map--dialog {
+  --pickup-map-height: 340px;
+  --pickup-map-min-height: 260px;
+}
+
+/* The doubled class keeps the size ahead of the map's own compact/mobile
+   defaults and of the order window's map height, whatever the import order. */
+.pickup-route-map.pickup-route-map--inline .delivery-map,
+.pickup-route-map.pickup-route-map--dialog .delivery-map,
+.pickup-route-map.pickup-route-map--inline .delivery-map-canvas,
+.pickup-route-map.pickup-route-map--dialog .delivery-map-canvas {
+  height: var(--pickup-map-height);
+  min-height: var(--pickup-map-min-height);
+  margin: 0;
+}
+
+.pickup-route-map .delivery-map-canvas {
+  border-radius: 14px;
+}
+
+/* The inline map is one tap target: the button adds no chrome of its own. */
+.pickup-route-map-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 14px;
+  cursor: pointer;
+}
+
+.pickup-route-map-open:focus-visible {
+  outline: 3px solid #8eae92;
+  outline-offset: 2px;
+}
+
+/* The inline map is a picture, not a surface to steer: nothing inside it may
+   take the tap, so Mapbox's own listeners can never swallow it before the tap
+   target sees it. */
+.pickup-route-map-open .delivery-map,
+.pickup-route-map-open .delivery-map-canvas,
+.pickup-route-map-open .mapboxgl-canvas,
+.pickup-route-map-open .mapboxgl-canvas-container,
+.pickup-route-map-open .mapboxgl-marker,
+.pickup-route-map-open .map-surface-fallback {
+  pointer-events: none;
+}
+
+.pickup-route-map-open .delivery-map-canvas {
+  cursor: pointer;
+}
+
+/* The lazy-loading and geocoding boxes hold the same space as the map. */
+.pickup-route-map .map-surface-fallback,
+.pickup-route-map-placeholder {
+  height: var(--pickup-map-height);
+  min-height: var(--pickup-map-min-height);
+  border-radius: 14px;
+}
+
+.pickup-route-map-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #546a60;
+  font-size: 0.82rem;
+  background: #f1f7f4;
+  border: 1px dashed #cfe1da;
+}
+
+.pickup-route-map-volunteer {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: #0f6b4f;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.pickup-route-map-volunteer i {
+  color: #0f766e;
+}
+
+.pickup-route-map-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  padding: 7px 12px;
+  color: #0f6b4f;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.45;
+  background: #eefaf4;
+  border: 1px solid #c8ecda;
+  border-radius: 10px;
+}
+
+.pickup-route-map-summary i {
+  color: #0f766e;
+}
+
+.pickup-route-map-unavailable,
+.pickup-route-map-waiting,
+.pickup-route-map-location {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: #546a60;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.pickup-route-map-waiting i,
+.pickup-route-map-location i {
+  color: #0f766e;
+}
+
+.pickup-route-map-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pickup-route-map-enlarge,
+.pickup-route-map-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.pickup-route-map-enlarge {
+  color: #0f766e;
+  background: #f1f8f6;
+  border: 1px solid #cfe1da;
+}
+
+.pickup-route-map-enlarge:hover {
+  background: #e3f1ec;
+}
+
+.pickup-route-map-retry {
+  color: #ffffff;
+  background: #0f766e;
+  border: 1px solid #0f766e;
+}
+
+.pickup-route-map-retry:hover {
+  background: #0b5f59;
+}
+
+@media (max-width: 380px) {
+  .pickup-route-map--inline {
+    --pickup-map-height: 240px;
+    --pickup-map-min-height: 240px;
+  }
+}
+
+@media (max-width: 640px) {
+  .pickup-route-map--dialog {
+    --pickup-map-height: 260px;
+    --pickup-map-min-height: 220px;
+  }
+}

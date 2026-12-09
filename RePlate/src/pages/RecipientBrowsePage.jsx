@@ -1,4 +1,4 @@
-import {useState, useEffect, useMemo, useRef, lazy, Suspense} from "react";
+import {useState, useEffect, useMemo, useRef} from "react";
 import { auth, db } from "../firebase";
 import {collection,query,where,onSnapshot,doc,updateDoc,deleteField,serverTimestamp} from "firebase/firestore";
 import {onAuthStateChanged } from "firebase/auth";
@@ -12,43 +12,22 @@ import {
 import { PHASES, getListingPhase } from "../domain/listingLifecycle";
 import {
     REQUEST_METHOD,
-    REQUEST_STATUS,
     canRequestFood,
     canRequestFreeDelivery,
     deliveryUnavailableReason,
-    recipientCanCancel,
-    requestStatusLabel,
+    initialRequestMethod,
     validateRequestQuantity,
 } from "../domain/requests";
-import {
-    cancelRequest,
-    createFoodRequest,
-    subscribeRecipientRequests,
-} from "../services/requestService";
+import { distanceKm, formatDistance, sortByDistance } from "../domain/geo";
+import { createFoodRequest } from "../services/requestService";
 import CountdownBadge from "../components/CountdownBadge";
+import MapPanel from "../components/MapPanel";
+import MapSurface from "../components/MapSurface";
 import RePlateLogo from "../components/RePlateLogo";
 import AccountMenu from "../components/AccountMenu";
+import ActiveOrderTracker from "../components/ActiveOrderTracker";
+import DeliveryArrivedPopup from "../components/DeliveryArrivedPopup";
 import "./RecipientBrowsePage.css"; 
-
-// Leaflet only loads when a tracked delivery actually has both pins, so the map
-// bundle never reaches users whose requests are pickup-only or unpinned.
-const DeliveryRouteMap = lazy(() =>
-    import("../components/DeliveryRouteMap.jsx"),
-);
-
-function hasRouteCoordinates(request) {
-    const pickup = request?.pickupLocation;
-    const dropoff = request?.deliveryLocation;
-
-    return Boolean(
-        pickup &&
-            Number.isFinite(pickup.latitude) &&
-            Number.isFinite(pickup.longitude) &&
-            dropoff &&
-            Number.isFinite(dropoff.latitude) &&
-            Number.isFinite(dropoff.longitude),
-    );
-}
 
 function formatPickupTime(dataTime) {
     if(!dataTime) return "Not specified";
@@ -70,43 +49,6 @@ function formatPreparedDate(dateString) {
         month: "long",
         day: "numeric",
         year: "numeric"
-    });
-}
-
-function requestStatusVariant(status) {
-    if (
-        status === REQUEST_STATUS.PENDING ||
-        status === REQUEST_STATUS.PREPARING ||
-        status === REQUEST_STATUS.AWAITING_VOLUNTEER
-    ) {
-        return "pending";
-    }
-    if (
-        status === REQUEST_STATUS.ACCEPTED ||
-        status === REQUEST_STATUS.READY ||
-        status === REQUEST_STATUS.VOLUNTEER_ASSIGNED
-    ) {
-        return "progress";
-    }
-    if (status === REQUEST_STATUS.PICKED_UP) return "ok";
-    if (
-        status === REQUEST_STATUS.DELIVERED ||
-        status === REQUEST_STATUS.COMPLETED
-    ) {
-        return "done";
-    }
-    return "muted";
-}
-
-function formatRequestDate(value) {
-    if (!value) return "Not recorded";
-    const date =
-        typeof value.toDate === "function" ? value.toDate() : new Date(value);
-    if (Number.isNaN(date.getTime())) return "Not recorded";
-
-    return date.toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
     });
 }
 
@@ -195,6 +137,7 @@ export default function RecipientBrowsePage({profile, onNavigate}) {
     const [listings, setListings] = useState ([]);
     const [selectedListing, setSelectedListing] = useState(null);
     const [requestMethod, setRequestMethod] = useState("pickup");
+    const [requestMethodNote, setRequestMethodNote] = useState("");
     const [selectedPlace, setSelectedPlace] = useState(null);
     const [addressSuggestions, setAddressSuggestions] = useState([]);
     const [apartment, setApartment] = useState("");
@@ -204,11 +147,6 @@ export default function RecipientBrowsePage({profile, onNavigate}) {
     const [requestError, setRequestError] = useState("");
     const [isSubmittingRequest, setIsSubmittingRequest] = useState(false);
     const [flash, setFlash] = useState("");
-    const [requests, setRequests] = useState([]);
-    const [requestsLoaded, setRequestsLoaded] = useState(false);
-    const [requestsError, setRequestsError] = useState("");
-    const [cancellingId, setCancellingId] = useState("");
-    const [cancelError, setCancelError] = useState("");
     const [pickupDate, setPickupDate] = useState(DEFAULT_FILTERS.pickupDate);
     const [availability, setAvailability] = useState(DEFAULT_FILTERS.availability);
     const [accountDocument, setAccountDocument] = useState(null);
@@ -422,30 +360,6 @@ useEffect(() => {
     };
 }, [showLocationInput]);
 
-// My requests: live tracker for the signed-in recipient. Everything is set from
-// the subscription callback, never synchronously in the effect body.
-useEffect(() => {
-    if (!profile?.uid) return undefined;
-
-    const unsubscribe = subscribeRecipientRequests(
-        profile.uid,
-        (nextRequests) => {
-            setRequests(nextRequests);
-            setRequestsLoaded(true);
-            setRequestsError("");
-        },
-        (error) => {
-            console.error("Error loading requests:", error);
-            setRequestsError("Your requests could not be loaded right now.");
-            setRequestsLoaded(true);
-        },
-    );
-
-    return () => {
-        if (typeof unsubscribe === "function") unsubscribe();
-    };
-}, [profile?.uid]);
-
 // Request window: Escape closes it and the page scroll is locked while open.
 useEffect(() => {
     if (!visibleSelectedListing) return undefined;
@@ -531,6 +445,17 @@ const savedDeliveryCoordinates =
               longitude: accountSource.location.longitude,
           }
         : null;
+// The popup previews the pin the recipient is about to save: the address they
+// just picked wins, otherwise the one already on file.
+const previewLocation =
+    selectedPlace &&
+    Number.isFinite(selectedPlace.latitude) &&
+    Number.isFinite(selectedPlace.longitude)
+        ? {
+              latitude: selectedPlace.latitude,
+              longitude: selectedPlace.longitude,
+          }
+        : savedDeliveryCoordinates;
 const deliveryMatchNote =
     deliveryAllowed && !savedDeliveryCoordinates
         ? "Add an exact address so we can match a volunteer."
@@ -548,7 +473,6 @@ const canConfirmRequest =
     requestQuantityCheck.valid &&
     requestMethodAllowed &&
     !isSubmittingRequest;
-const requestsReady = requestsLoaded || !profile?.uid;
 
 function clampRequestQuantity(value) {
     const numeric = Number(value);
@@ -603,11 +527,12 @@ async function handleConfirmRequest() {
             { now },
         );
         setFlash(
-            `Request sent to ${selectedListing.businessName || "the business"}. Track it under My requests.`,
+            `Request sent to ${selectedListing.businessName || "the business"}. Track it under My orders.`,
         );
         setSelectedListing(null);
         setRequestQuantity(1);
         setRequestMethod(REQUEST_METHOD.PICKUP);
+        setRequestMethodNote("");
         setRequestError("");
     } catch (error) {
         setRequestError(
@@ -621,23 +546,6 @@ async function handleConfirmRequest() {
     }
 }
 
-async function handleCancelRequest(request) {
-    if (!request?.id || !profile?.uid || cancellingId) return;
-
-    setCancellingId(request.id);
-    setCancelError("");
-
-    try {
-        await cancelRequest(request.id, profile.uid);
-    } catch (error) {
-        setCancelError(
-            error?.message || "That request could not be cancelled.",
-        );
-    } finally {
-        setCancellingId("");
-    }
-}
-
 const filteredListings = useMemo(
     () =>
         filterListings(
@@ -647,6 +555,37 @@ const filteredListings = useMemo(
         ),
     [listings, searchText, pickupDate, availability, now]
 );
+
+// Nearby ordering only applies when the saved account address has a real pin;
+// without coordinates nothing is sorted and no distance is displayed.
+const originCoordinates = useMemo(() => {
+    const latitude = accountSource?.location?.latitude;
+    const longitude = accountSource?.location?.longitude;
+    return Number.isFinite(latitude) && Number.isFinite(longitude)
+        ? { latitude, longitude }
+        : null;
+}, [accountSource?.location?.latitude, accountSource?.location?.longitude]);
+
+const hasNearbyOrigin = Boolean(originCoordinates);
+
+const orderedListings = useMemo(() => {
+    if (!originCoordinates) return filteredListings;
+
+    return sortByDistance(
+        filteredListings,
+        originCoordinates,
+        (listing) => listing?.pickupLocation ?? listing?.pickupCoordinates ?? null,
+    );
+}, [filteredListings, originCoordinates]);
+
+function listingDistance(listing) {
+    if (!originCoordinates) return null;
+
+    return distanceKm(
+        listing?.pickupLocation ?? listing?.pickupCoordinates ?? null,
+        originCoordinates,
+    );
+}
 
 const hasActiveFilters =
     pickupDate !== DEFAULT_FILTERS.pickupDate ||
@@ -692,6 +631,23 @@ function scrollToResults() {
 function handleSearchSubmit(event) {
     event.preventDefault();
     scrollToResults();
+}
+
+// Opening a listing's request window always starts on the method the header
+// toggle is showing, falling back with a short note when this listing or this
+// account cannot honour it.
+function openRequestWindow(listing, trigger) {
+    const choice = initialRequestMethod({
+        mode: deliveryMode,
+        listing,
+        deliveryAllowed,
+    });
+    requestTriggerRef.current = trigger ?? null;
+    setSelectedListing(listing);
+    setRequestMethod(choice.method);
+    setRequestMethodNote(choice.note);
+    setRequestQuantity(1);
+    setRequestError("");
 }
 
 {/* Page shell */}
@@ -860,6 +816,21 @@ function handleSearchSubmit(event) {
                                 </div>
                             )}
 
+                            {previewLocation && (
+                                <div className="location-map-preview">
+                                    <MapPanel>
+                                        <MapSurface
+                                            pickup={previewLocation}
+                                            dropoff={null}
+                                            zoom={17}
+                                            variant="minimal"
+                                            interactive={false}
+                                            title="Selected delivery location"
+                                        />
+                                    </MapPanel>
+                                </div>
+                            )}
+
                             {location && (
                                 <button
                                     type="button"
@@ -978,6 +949,14 @@ function handleSearchSubmit(event) {
                 </p>
             )}
 
+            {profile?.role === "recipient" && (
+                <ActiveOrderTracker
+                    profile={accountSource}
+                    onNavigate={onNavigate}
+                    now={now}
+                />
+            )}
+
             <section className="recipient-hero" aria-labelledby="recipient-hero-title">
                 <div className="recipient-hero-copy">
                     <p className="recipient-hero-eyebrow">
@@ -996,15 +975,21 @@ function handleSearchSubmit(event) {
                         <div className="recipient-toolbar">
                             <div className="recipient-toolbar-copy">
                                 <div className="recipient-section-head">
-                                    <h2 id="recipient-discovery-title">Available food nearby</h2>
-                                    <span className="recipient-count-pill">
+                                    <h2 id="recipient-discovery-title">Discover available food</h2>
+                                    <span className="recipient-count-pill" aria-label={`${filteredListings.length} listings`}>
                                         {filteredListings.length}
                                         <span className="sr-only"> listings</span>
                                     </span>
                                 </div>
                                 <p className="recipient-section-sub">
-                                    Search listings from local businesses and request what you need.
+                                    Free surplus food from local businesses, ready to request.
                                 </p>
+                                {hasNearbyOrigin && (
+                                    <p className="recipient-nearby-note">
+                                        <i className="bi bi-geo-alt" aria-hidden="true"></i>
+                                        Nearest first
+                                    </p>
+                                )}
                             </div>
                         </div>
 
@@ -1078,9 +1063,18 @@ function handleSearchSubmit(event) {
                         </EmptyCard>
                     ) : (
                         <ul className="recipient-food-grid">
-                            {filteredListings.map((listing) => (
+                            {orderedListings.map((listing) => {
+                                const distance = listingDistance(listing);
+
+                                return (
                                 <li className="recipient-food-card" key={listing.id}>
                                     <div className="recipient-card-media">
+                                        {distance !== null && (
+                                            <span className="recipient-distance-chip">
+                                                <i className="bi bi-geo-alt" aria-hidden="true"></i>
+                                                {formatDistance(distance)}
+                                            </span>
+                                        )}
                                         {listing.image ? (
                                             <img
                                                 src={listing.image}
@@ -1146,124 +1140,19 @@ function handleSearchSubmit(event) {
                                             aria-describedby={
                                                 canRequestFoodNow ? undefined : "recipient-request-gate"
                                             }
-                                            onClick={(event) => {
-                                                requestTriggerRef.current = event.currentTarget;
-                                                setSelectedListing(listing);
-                                                setRequestMethod(REQUEST_METHOD.PICKUP);
-                                                setRequestQuantity(1);
-                                                setRequestError("");
-                                            }}>Request Food
+                                            onClick={(event) =>
+                                                openRequestWindow(listing, event.currentTarget)
+                                            }>Request Food
                                         </button>
                                     </div>
                                 </li>
-                            ))}
+                            );
+                            })}
                         </ul>
                     )}
                 </div>
                     </section>
 
-                    <section className="recipient-requests" aria-labelledby="recipient-requests-title">
-                        <div className="recipient-section-head">
-                            <h2 id="recipient-requests-title">My requests</h2>
-                            <span className="recipient-count-pill">
-                                {requests.length}
-                                <span className="sr-only"> requests</span>
-                            </span>
-                        </div>
-
-                        {requestsError && (
-                            <p className="recipient-flash recipient-flash--error" role="alert">
-                                {requestsError}
-                            </p>
-                        )}
-
-                        {!requestsReady ? (
-                            <p className="recipient-requests-status">
-                                Loading your requests...
-                            </p>
-                        ) : requests.length === 0 ? (
-                            <div className="recipient-empty">
-                                <i className="bi bi-bag" aria-hidden="true"></i>
-                                <h3>No requests yet</h3>
-                                <p>Request food from a listing above.</p>
-                            </div>
-                        ) : (
-                            <ul className="recipient-requests-grid">
-                                {requests.map((request) => (
-                                    <li className="recipient-request-card" key={request.id}>
-                                        <div className="recipient-request-head">
-                                            <h3>{request.foodName || "Food request"}</h3>
-                                            <span
-                                                className={`recipient-status-pill recipient-status-pill--${requestStatusVariant(request.status)}`}>
-                                                {requestStatusLabel(request.status)}
-                                            </span>
-                                        </div>
-
-                                        <p className="recipient-request-meta">
-                                            {request.businessName || "Local business"} · {request.quantity}{" "}
-                                            {request.quantity === 1 ? "serving" : "servings"} ·{" "}
-                                            {request.method === REQUEST_METHOD.DELIVERY
-                                                ? "Free delivery"
-                                                : "Pickup"}
-                                        </p>
-                                        <p className="recipient-request-meta">
-                                            Requested {formatRequestDate(request.createdAt)}
-                                        </p>
-                                        <p className="recipient-request-meta">
-                                            Pickup {formatPickupTime(request.pickupStartTime)}
-                                        </p>
-
-                                        {request.method === REQUEST_METHOD.DELIVERY &&
-                                            (request.volunteerName || request.volunteerId) && (
-                                                <p className="recipient-request-meta recipient-request-volunteer">
-                                                    <i className="bi bi-bicycle" aria-hidden="true"></i>
-                                                    {request.volunteerName
-                                                        ? `Volunteer: ${request.volunteerName}`
-                                                        : "Volunteer assigned"}
-                                                </p>
-                                            )}
-
-                                        {request.method === REQUEST_METHOD.DELIVERY &&
-                                            (hasRouteCoordinates(request) ? (
-                                                <div className="recipient-request-map">
-                                                    <Suspense fallback={null}>
-                                                        <DeliveryRouteMap
-                                                            pickup={request.pickupLocation}
-                                                            dropoff={request.deliveryLocation}
-                                                            title={`Delivery route for ${request.foodName || "this request"}`}
-                                                            variant="navigation"
-                                                        />
-                                                    </Suspense>
-                                                </div>
-                                            ) : (
-                                                <p className="recipient-request-meta recipient-request-map-hint">
-                                                    <i className="bi bi-map" aria-hidden="true"></i>
-                                                    Route available once a volunteer accepts
-                                                </p>
-                                            ))}
-
-                                        {recipientCanCancel(request.status) && (
-                                            <button
-                                                type="button"
-                                                className="recipient-request-cancel"
-                                                onClick={() => handleCancelRequest(request)}
-                                                disabled={cancellingId === request.id}>
-                                                {cancellingId === request.id
-                                                    ? "Cancelling..."
-                                                    : "Cancel request"}
-                                            </button>
-                                        )}
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-
-                        {cancelError && (
-                            <p className="recipient-flash recipient-flash--error" role="alert">
-                                {cancelError}
-                            </p>
-                        )}
-                    </section>
                 </div>
             </div>
 
@@ -1375,7 +1264,10 @@ function handleSearchSubmit(event) {
                                 type="button"
                                 className={requestMethod === "pickup" ? "selected" : ""}
                                 aria-pressed={requestMethod === "pickup"}
-                                onClick={() => setRequestMethod(REQUEST_METHOD.PICKUP)}>Pickup
+                                onClick={() => {
+                                    setRequestMethod(REQUEST_METHOD.PICKUP);
+                                    setRequestMethodNote("");
+                                }}>Pickup
                             </button>
 
                             <button
@@ -1384,9 +1276,20 @@ function handleSearchSubmit(event) {
                                 aria-pressed={requestMethod === "delivery"}
                                 disabled={!deliveryAllowed}
                                 title={deliveryAllowed ? undefined : deliveryNote}
-                                onClick={() => setRequestMethod(REQUEST_METHOD.DELIVERY)}>Free Delivery
+                                onClick={() => {
+                                    setRequestMethod(REQUEST_METHOD.DELIVERY);
+                                    setRequestMethodNote("");
+                                }}>Free Delivery
                             </button>
                         </div>
+
+                        {/* Why this window did not open on the toggle's method. */}
+                        {requestMethodNote && (
+                            <p className="request-method-note" role="status">
+                                <i className="bi bi-info-circle" aria-hidden="true"></i>
+                                {requestMethodNote}
+                            </p>
+                        )}
 
                         <p className="delivery-note">{deliveryNote}</p>
 
@@ -1442,6 +1345,11 @@ function handleSearchSubmit(event) {
                     </div>
                 </div>
             )}
+
+            <DeliveryArrivedPopup
+                profile={accountSource}
+                onNavigate={onNavigate}
+            />
         </main>
     );
 

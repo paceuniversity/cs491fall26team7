@@ -1,0 +1,60 @@
+/* The drive line on an available-delivery card. Muted on purpose: the card's
+   job is the food, and this is an estimate for a trip not taken yet. */
+.delivery-preview-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 0;
+  color: #376f5b;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.delivery-preview-summary i {
+  color: #7fa989;
+}
+
+.delivery-preview-summary--muted {
+  color: #60756a;
+  font-weight: 500;
+}
+
+.delivery-preview-summary--loading {
+  min-height: 18px;
+}
+
+.delivery-preview-shimmer {
+  width: 140px;
+  height: 10px;
+  background: linear-gradient(90deg, #e6efe9, #f5faf7, #e6efe9);
+  background-size: 200% 100%;
+  border-radius: 999px;
+  animation: delivery-preview-shimmer 1.2s ease-in-out infinite;
+}
+
+/* Only for screen readers: the visible element is the shimmer. */
+.delivery-preview-loading-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@keyframes delivery-preview-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .delivery-preview-shimmer {
+    animation: none;
+  }
+}

@@ -11,6 +11,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { readFileSync } from "node:fs";
 import {
   addDoc,
   onSnapshot,
@@ -40,6 +41,15 @@ import {
 } from "../services/businessService";
 import { searchAddresses } from "../services/geocodingService";
 import BusinessDashboard from "./BusinessDashboard";
+import { subscribeBusinessDeliveries } from "../services/deliveryService";
+
+const { newOrderAlertMock } = vi.hoisted(() => ({
+  newOrderAlertMock: vi.fn(() => null),
+}));
+
+vi.mock("../components/NewOrderAlert.jsx", () => ({
+  default: newOrderAlertMock,
+}));
 
 vi.mock("../firebase", () => ({
   auth: { currentUser: { uid: "business-1", email: "owner@greenleaf.test" } },
@@ -69,10 +79,19 @@ vi.mock("firebase/firestore", () => ({
   updateDoc: vi.fn(),
   deleteDoc: vi.fn(),
   serverTimestamp: vi.fn(),
+  getDoc: vi.fn(() => Promise.resolve({ exists: () => false, data: () => ({}) })),
 }));
 
 vi.mock("../services/geocodingService", () => ({
   searchAddresses: vi.fn(),
+}));
+
+vi.mock("../services/deliveryService", () => ({
+  subscribeBusinessDeliveries: vi.fn(),
+}));
+
+vi.mock("../services/routeService", () => ({
+  fetchRoute: vi.fn(() => Promise.resolve(null)),
 }));
 
 vi.mock("../services/businessService", () => ({
@@ -146,9 +165,14 @@ function locationCard() {
   return document.querySelector("#business-location");
 }
 
+function embeddedFrame(root = document) {
+  return root?.querySelector('iframe[title="RePlate map"]') ?? null;
+}
+
 let listingsListener = null;
 let profileListener = null;
 let requestsListener = null;
+let deliveriesListener = null;
 let initialProfile = null;
 
 async function saveEditedListing(user, updatedName) {
@@ -183,6 +207,12 @@ function emitRequests(rows) {
   });
 }
 
+function emitDeliveries(rows) {
+  act(() => {
+    deliveriesListener?.(rows);
+  });
+}
+
 function requestFixture(overrides = {}) {
   return {
     id: "request-1",
@@ -210,10 +240,17 @@ beforeEach(() => {
   listingsListener = null;
   profileListener = null;
   requestsListener = null;
+  deliveriesListener = null;
   subscribeBusinessRequests.mockImplementation((_businessId, onNext) => {
     requestsListener = onNext;
     return () => {
       requestsListener = null;
+    };
+  });
+  subscribeBusinessDeliveries.mockImplementation((_businessId, onNext) => {
+    deliveriesListener = onNext;
+    return () => {
+      deliveriesListener = null;
     };
   });
   respondToRequest.mockResolvedValue({});
@@ -258,7 +295,7 @@ afterEach(() => {
 
 describe("BusinessDashboard", () => {
   it("renders the branded dashboard with the business greeting and listings", async () => {
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
 
     expect(
       await screen.findByRole("heading", {
@@ -273,7 +310,7 @@ describe("BusinessDashboard", () => {
   });
 
   it("renders the shared RePlate wordmark in the topbar", async () => {
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
 
     await screen.findByText("Prepared sandwiches");
 
@@ -293,7 +330,7 @@ describe("BusinessDashboard", () => {
 
   it("opens the add dialog and validates an empty submission", async () => {
     const user = userEvent.setup();
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
 
     await screen.findByText("Prepared sandwiches");
     await user.click(
@@ -312,9 +349,11 @@ describe("BusinessDashboard", () => {
   });
 
   it("shows the legacy address with a no-map-pin note", async () => {
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="orders" />);
 
-    await screen.findByText("Prepared sandwiches");
+    await waitFor(() =>
+      expect(document.querySelector(".business-sidebar")).not.toBeNull(),
+    );
     const card = locationCard();
     expect(card).not.toBeNull();
 
@@ -329,9 +368,11 @@ describe("BusinessDashboard", () => {
 
   it("saves an edited location for the signed-in business", async () => {
     const user = userEvent.setup();
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="orders" />);
 
-    await screen.findByText("Prepared sandwiches");
+    await waitFor(() =>
+      expect(document.querySelector(".business-sidebar")).not.toBeNull(),
+    );
     searchAddresses.mockClear();
     saveBusinessLocation.mockClear();
     const card = locationCard();
@@ -388,7 +429,7 @@ describe("BusinessDashboard", () => {
 
   it("updates the existing listing by id and preserves untouched fields", async () => {
     const user = userEvent.setup();
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
 
     await saveEditedListing(user, "Prepared sandwiches (updated)");
 
@@ -418,7 +459,7 @@ describe("BusinessDashboard", () => {
 
   it("surfaces validation failures inside the dialog", async () => {
     const user = userEvent.setup();
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
 
     await screen.findByText("Prepared sandwiches");
     await user.click(screen.getByRole("button", { name: "Edit" }));
@@ -444,7 +485,7 @@ describe("BusinessDashboard", () => {
 
   it("refreshes the card from the Firestore snapshot after saving", async () => {
     const user = userEvent.setup();
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
 
     await saveEditedListing(user, "Prepared sandwiches (updated)");
 
@@ -468,24 +509,64 @@ describe("BusinessDashboard", () => {
     expect(screen.queryByText("Prepared sandwiches")).not.toBeInTheDocument();
   });
 
-  it("centres the saved business location on the map at street level", async () => {
-    render(<BusinessDashboard />);
-    await screen.findByText("Prepared sandwiches");
+  it("renders a pin-accurate map in the location card", async () => {
+    render(<BusinessDashboard mode="orders" />);
+    await waitFor(() =>
+      expect(document.querySelector(".business-sidebar")).not.toBeNull(),
+    );
 
     emitProfile({ ...PROFILE, location: LOCATION_WITH_PIN });
+
+    const card = await waitFor(() => {
+      const node = locationCard();
+      expect(node).not.toBeNull();
+      return node;
+    });
 
     await waitFor(() => expect(deliveryRouteMapMock).toHaveBeenCalled());
     const props = lastMapProps();
 
     expect(props.pickup).toEqual({ latitude: 40.7411, longitude: -73.9897 });
     expect(props.dropoff).toBeFalsy();
-    expect(props.zoom).toBe(15);
+    expect(props.zoom).toBe(17);
     expect(props.variant).toBe("minimal");
+    expect(props.interactive).toBe(false);
+    // The card is ours, not the hosted frame: only the dialog embeds that.
+    expect(embeddedFrame(card)).toBeNull();
+  });
+
+  it("makes the preview map itself the trigger for the large map", async () => {
+    const user = userEvent.setup();
+    initialProfile = { ...PROFILE, location: LOCATION_WITH_PIN };
+    render(<BusinessDashboard mode="orders" />);
+
+    await waitFor(() =>
+      expect(document.querySelector(".business-sidebar")).not.toBeNull(),
+    );
+
+    const mapWrapper = document.querySelector(".business-location-map");
+    const trigger = within(mapWrapper).getByRole("button", {
+      name: "Open large map of 12 Main St, New York, NY 10010",
+    });
+
+    expect(trigger).toHaveClass("business-map-trigger");
+    expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
+    // The old badge is gone: the map itself is the affordance.
+    expect(screen.queryByText("Open large map")).not.toBeInTheDocument();
+    expect(document.querySelector(".business-map-trigger-hint")).toBeNull();
+
+    await user.click(trigger);
+
+    expect(
+      screen.getByRole("dialog", { name: /Green Leaf Cafe/i }),
+    ).toBeInTheDocument();
   });
 
   it("invites the business to add a map location when none is saved", async () => {
-    render(<BusinessDashboard />);
-    await screen.findByText("Prepared sandwiches");
+    render(<BusinessDashboard mode="orders" />);
+    await waitFor(() =>
+      expect(document.querySelector(".business-sidebar")).not.toBeNull(),
+    );
 
     emitProfile({
       businessName: "Green Leaf Cafe",
@@ -502,7 +583,7 @@ describe("BusinessDashboard", () => {
   it("previews the selected address on the map before saving", async () => {
     const user = userEvent.setup();
     searchAddresses.mockResolvedValue([GEOCODED_RESULT]);
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="orders" />);
 
     const card = await waitFor(() => {
       const node = locationCard();
@@ -532,17 +613,21 @@ describe("BusinessDashboard", () => {
     ).toBeInTheDocument();
   });
 
-  it("moves the saved marker after a new location snapshot arrives", async () => {
+  it("follows a new location snapshot on the card", async () => {
     const user = userEvent.setup();
-    render(<BusinessDashboard />);
-    await screen.findByText("Prepared sandwiches");
+    render(<BusinessDashboard mode="orders" />);
+    await waitFor(() =>
+      expect(document.querySelector(".business-sidebar")).not.toBeNull(),
+    );
 
     emitProfile({ ...PROFILE, location: LOCATION_WITH_PIN });
-    await waitFor(() => expect(deliveryRouteMapMock).toHaveBeenCalled());
-    expect(lastMapProps().pickup).toEqual({
-      latitude: 40.7411,
-      longitude: -73.9897,
-    });
+    await waitFor(() =>
+      expect(
+        within(locationCard()).getByRole("button", {
+          name: "Open large map of 12 Main St, New York, NY 10010",
+        }),
+      ).toBeInTheDocument(),
+    );
 
     const card = locationCard();
     await user.click(
@@ -566,10 +651,11 @@ describe("BusinessDashboard", () => {
     });
 
     await waitFor(() =>
-      expect(lastMapProps().pickup).toEqual({
-        latitude: 40.7101,
-        longitude: -73.9573,
-      }),
+      expect(
+        within(locationCard()).getByRole("button", {
+          name: "Open large map of 99 Broadway, Brooklyn, NY 11211",
+        }),
+      ).toBeInTheDocument(),
     );
   });
 
@@ -590,8 +676,10 @@ describe("BusinessDashboard", () => {
       },
     ]);
 
-    render(<BusinessDashboard />);
-    await screen.findByText("Prepared sandwiches");
+    render(<BusinessDashboard mode="orders" />);
+    await waitFor(() =>
+      expect(document.querySelector(".business-sidebar")).not.toBeNull(),
+    );
 
     await waitFor(() =>
       expect(saveBusinessLocation).toHaveBeenCalledWith(
@@ -609,20 +697,19 @@ describe("BusinessDashboard", () => {
 
     emitProfile({ ...PROFILE, location: LOCATION_WITH_PIN });
 
-    await waitFor(() => {
-      expect(lastMapProps()).not.toBeNull();
-      expect(lastMapProps().pickup).toEqual({
-        latitude: 40.7411,
-        longitude: -73.9897,
-      });
-    });
+    await waitFor(() => expect(deliveryRouteMapMock).toHaveBeenCalled());
+    expect(
+      within(locationCard()).queryByText(/No map location yet\./),
+    ).toBeNull();
   });
 
   it("does not geocode a business that already has valid coordinates", async () => {
     initialProfile = { ...PROFILE, location: LOCATION_WITH_PIN };
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="orders" />);
 
-    await screen.findByText("Prepared sandwiches");
+    await waitFor(() =>
+      expect(document.querySelector(".business-sidebar")).not.toBeNull(),
+    );
     await waitFor(() => expect(deliveryRouteMapMock).toHaveBeenCalled());
 
     expect(searchAddresses).not.toHaveBeenCalled();
@@ -635,7 +722,7 @@ describe("BusinessDashboard", () => {
       businessType: "restaurant",
       role: "business",
     };
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="orders" />);
 
     expect(
       await screen.findByText(/No map location yet\./),
@@ -650,7 +737,7 @@ describe("BusinessDashboard", () => {
       { id: "hit-1", label: "12 Main St", location: { ...LOCATION_WITH_PIN } },
     ]);
 
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
     await screen.findByText("Prepared sandwiches");
     await waitFor(() => expect(searchAddresses).toHaveBeenCalledTimes(1));
 
@@ -663,13 +750,14 @@ describe("BusinessDashboard", () => {
   it("opens the large map from the preview and closes it with the X", async () => {
     const user = userEvent.setup();
     initialProfile = { ...PROFILE, location: LOCATION_WITH_PIN };
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="orders" />);
 
-    await screen.findByText("Prepared sandwiches");
+    await waitFor(() =>
+      expect(document.querySelector(".business-sidebar")).not.toBeNull(),
+    );
     const trigger = screen.getByRole("button", {
       name: "Open large map of 12 Main St, New York, NY 10010",
     });
-    const callsBeforeExpand = deliveryRouteMapMock.mock.calls.length;
 
     await user.click(trigger);
 
@@ -677,16 +765,31 @@ describe("BusinessDashboard", () => {
     expect(dialog).toBeInTheDocument();
     expect(dialog).toHaveAttribute("aria-modal", "true");
 
-    await waitFor(() =>
-      expect(deliveryRouteMapMock.mock.calls.length).toBeGreaterThan(
-        callsBeforeExpand,
-      ),
-    );
+    await waitFor(() => expect(lastMapProps()).not.toBeNull());
     const props = lastMapProps();
+
     expect(props.pickup).toEqual({ latitude: 40.7411, longitude: -73.9897 });
-    expect(props.variant).toBe("minimal");
-    expect(props.zoom).toBe(16);
+    expect(props.dropoff).toBeFalsy();
+    expect(props.zoom).toBe(17);
+    expect(props.interactive).toBe(true);
+    // The dialog owns the viewport, so the wheel zooms the map there; the small
+    // inline cards keep it off so page scrolling is not hijacked.
     expect(props.scrollWheelZoom).toBe(true);
+    expect(props.pickupLabel).toContain("Green Leaf Cafe");
+    expect(props.title).toContain("Pickup location for");
+    // Our own map is what the dialog shows; the hosted frame is the fallback.
+    expect(embeddedFrame(dialog)).toBeNull();
+    expect(
+      within(dialog).queryByText(/Showing the shared RePlate map/),
+    ).toBeNull();
+
+    // The map sits in a real box: the body, the map wrapper and the panel that
+    // holds the canvas. A zero-height (or zero-width) chain blanks the canvas.
+    const mapBox = dialog.querySelector(".business-map-fullscreen-map");
+    expect(mapBox).not.toBeNull();
+    expect(mapBox.querySelector(".map-panel")).not.toBeNull();
+    expect(mapBox).not.toHaveStyle({ height: "0px" });
+    expect(mapBox).not.toHaveStyle({ width: "0px" });
 
     await user.click(within(dialog).getByRole("button", { name: "Close map" }));
 
@@ -694,12 +797,87 @@ describe("BusinessDashboard", () => {
     expect(trigger).toHaveFocus();
   });
 
+  it("lets the dialog map box grow to the dialog, with a non-zero height", () => {
+    const css = readFileSync("src/pages/BusinessDashboard.css", "utf8");
+
+    const mapRule = css.match(/\.business-map-fullscreen-map \{[^}]*\}/);
+    expect(mapRule).not.toBeNull();
+    expect(mapRule[0]).toMatch(/flex:\s*1 1 auto;/);
+    expect(mapRule[0]).toMatch(/min-height:\s*min\(320px, 55vh\)/);
+
+    // The panel is a flex item: without growing it, its percentage-width
+    // children measure zero and the canvas is painted 0px wide.
+    const panelRule = css.match(
+      /\.business-map-fullscreen-map \.map-panel,[^}]*?\{[^}]*\}/,
+    );
+    expect(panelRule).not.toBeNull();
+    expect(panelRule[0]).toMatch(/flex:\s*1 1 auto;/);
+    expect(panelRule[0]).toMatch(/min-width:\s*0;/);
+    expect(panelRule[0]).toMatch(/min-height:\s*min\(320px, 55vh\)/);
+  });
+
+  it("leaves the hosted fallback to the map component", async () => {
+    const user = userEvent.setup();
+    initialProfile = { ...PROFILE, location: LOCATION_WITH_PIN };
+    render(<BusinessDashboard mode="orders" />);
+
+    await waitFor(() =>
+      expect(document.querySelector(".business-sidebar")).not.toBeNull(),
+    );
+    await user.click(screen.getByRole("button", { name: /Open large map of/i }));
+
+    const dialog = screen.getByRole("dialog", { name: /Green Leaf Cafe/i });
+    await waitFor(() => expect(lastMapProps()).not.toBeNull());
+
+    // The modal renders our map; DeliveryRouteMap owns the iframe fallback, so
+    // the page neither renders an iframe nor reacts to map failures itself.
+    expect(lastMapProps().onMapError).toBeUndefined();
+    expect(embeddedFrame(dialog)).toBeNull();
+    expect(document.querySelector(".business-map-fallback")).toBeNull();
+  });
+
+  it("mounts the detailed map again on every opening", async () => {
+    const user = userEvent.setup();
+    initialProfile = { ...PROFILE, location: LOCATION_WITH_PIN };
+    render(<BusinessDashboard mode="orders" />);
+
+    await waitFor(() =>
+      expect(document.querySelector(".business-sidebar")).not.toBeNull(),
+    );
+    const trigger = screen.getByRole("button", { name: /Open large map of/i });
+
+    await user.click(trigger);
+    const dialog = screen.getByRole("dialog", { name: /Green Leaf Cafe/i });
+    await waitFor(() => expect(lastMapProps().zoom).toBe(17));
+    const callsAfterFirstOpen = deliveryRouteMapMock.mock.calls.length;
+
+    await user.click(within(dialog).getByRole("button", { name: "Close map" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+
+    await user.click(trigger);
+
+    await waitFor(() =>
+      expect(deliveryRouteMapMock.mock.calls.length).toBeGreaterThan(
+        callsAfterFirstOpen,
+      ),
+    );
+    expect(lastMapProps().zoom).toBe(17);
+    expect(lastMapProps().pickup).toEqual({
+      latitude: 40.7411,
+      longitude: -73.9897,
+    });
+  });
+
   it("closes the large map on Escape and restores focus to the preview", async () => {
     const user = userEvent.setup();
     initialProfile = { ...PROFILE, location: LOCATION_WITH_PIN };
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="orders" />);
 
-    await screen.findByText("Prepared sandwiches");
+    await waitFor(() =>
+      expect(document.querySelector(".business-sidebar")).not.toBeNull(),
+    );
     const trigger = screen.getByRole("button", { name: /Open large map of/i });
     await user.click(trigger);
 
@@ -718,9 +896,11 @@ describe("BusinessDashboard", () => {
   it("closes the large map when the dimmed backdrop is clicked", async () => {
     const user = userEvent.setup();
     initialProfile = { ...PROFILE, location: LOCATION_WITH_PIN };
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="orders" />);
 
-    await screen.findByText("Prepared sandwiches");
+    await waitFor(() =>
+      expect(document.querySelector(".business-sidebar")).not.toBeNull(),
+    );
     await user.click(screen.getByRole("button", { name: /Open large map of/i }));
 
     const dialog = screen.getByRole("dialog", { name: /Green Leaf Cafe/i });
@@ -733,7 +913,7 @@ describe("BusinessDashboard", () => {
 
   it("labels and saves the suite field", async () => {
     const user = userEvent.setup();
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="orders" />);
 
     const card = await waitFor(() => {
       const node = locationCard();
@@ -741,7 +921,9 @@ describe("BusinessDashboard", () => {
       return node;
     });
 
-    await screen.findByText("Prepared sandwiches");
+    await waitFor(() =>
+      expect(document.querySelector(".business-sidebar")).not.toBeNull(),
+    );
     searchAddresses.mockClear();
     saveBusinessLocation.mockClear();
 
@@ -829,7 +1011,7 @@ describe("BusinessDashboard listing tabs", () => {
   }
 
   it("keeps upcoming and open listings in the Active tab", () => {
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
     emitListings([
       listingAimingAt("upcoming", "Upcoming soup", HOUR_MS, 3 * HOUR_MS),
       listingAimingAt("open", "Open stew", -HOUR_MS, 2 * HOUR_MS),
@@ -852,7 +1034,7 @@ describe("BusinessDashboard listing tabs", () => {
 
   it("moves expired listings to the Expired tab with an Expired label", async () => {
     const user = userEvent.setup();
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
     emitListings([
       listingAimingAt("expired", "Yesterday soup", -5 * HOUR_MS, -3 * HOUR_MS),
     ]);
@@ -883,7 +1065,7 @@ describe("BusinessDashboard listing tabs", () => {
   });
 
   it("never files listings with missing or invalid pickup times as Expired", () => {
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
     emitListings([
       { ...listingAimingAt("missing", "Mystery box", 0, 0), pickupStartTime: undefined, pickupEndTime: undefined },
       listingAimingAt("invalid", "Bad date stew", 0, 0, {
@@ -906,7 +1088,7 @@ describe("BusinessDashboard listing tabs", () => {
 
   it("switches cards between tabs and follows keyboard navigation", async () => {
     const user = userEvent.setup();
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
     emitListings([
       listingAimingAt("open", "Open stew", -HOUR_MS, 2 * HOUR_MS),
       listingAimingAt("expired", "Old pie", -6 * HOUR_MS, -4 * HOUR_MS),
@@ -937,7 +1119,7 @@ describe("BusinessDashboard listing tabs", () => {
     vi.useFakeTimers();
     vi.setSystemTime(base);
 
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
     emitListings([
       listingAimingAt("soon", "Soon soup", -HOUR_MS, 30 * 1000),
       listingAimingAt("later", "Later stew", -HOUR_MS, 5 * HOUR_MS),
@@ -969,7 +1151,7 @@ describe("BusinessDashboard listing tabs", () => {
 
   it("returns an expired listing to Active once its pickup window is edited", async () => {
     const user = userEvent.setup();
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
     emitListings([
       listingAimingAt("expired", "Rescuable soup", -6 * HOUR_MS, -4 * HOUR_MS),
     ]);
@@ -1024,7 +1206,7 @@ describe("BusinessDashboard listing tabs", () => {
 
   it("shows one calm empty state per tab, never both", async () => {
     const user = userEvent.setup();
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
     emitListings([
       listingAimingAt("expired", "Old pie", -6 * HOUR_MS, -4 * HOUR_MS),
     ]);
@@ -1114,7 +1296,7 @@ describe("BusinessDashboard relisting", () => {
 
   it("offers Relist on expired cards only", async () => {
     const user = userEvent.setup();
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
     emitListings([openListing(), expiredListing()]);
 
     expect(
@@ -1133,7 +1315,7 @@ describe("BusinessDashboard relisting", () => {
 
   it("prefills the food details and clears the old pickup window", async () => {
     const user = userEvent.setup();
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
     emitListings([expiredListing()]);
 
     const dialog = await openRelistDialog(user);
@@ -1162,7 +1344,7 @@ describe("BusinessDashboard relisting", () => {
 
   it("blocks a relist with no pickup window at all", async () => {
     const user = userEvent.setup();
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
     emitListings([expiredListing()]);
 
     const dialog = await openRelistDialog(user);
@@ -1182,7 +1364,7 @@ describe("BusinessDashboard relisting", () => {
 
   it("blocks a past start, an end before the start and a past window", async () => {
     const user = userEvent.setup();
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
     emitListings([expiredListing()]);
 
     const dialog = await openRelistDialog(user);
@@ -1218,7 +1400,7 @@ describe("BusinessDashboard relisting", () => {
 
   it("relists a valid window and switches back to the Active tab", async () => {
     const user = userEvent.setup();
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
     emitListings([expiredListing()]);
 
     const dialog = await openRelistDialog(user);
@@ -1267,7 +1449,7 @@ describe("BusinessDashboard relisting", () => {
   it("keeps the dialog open and shows the error when the write fails", async () => {
     const user = userEvent.setup();
     relistListing.mockRejectedValueOnce(new Error("Listing could not be saved."));
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
     emitListings([expiredListing()]);
 
     const dialog = await openRelistDialog(user);
@@ -1287,7 +1469,7 @@ describe("BusinessDashboard relisting", () => {
 
   it("relists a legacy listing that has no allergen data", async () => {
     const user = userEvent.setup();
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
     emitListings([
       {
         id: "legacy-1",
@@ -1323,7 +1505,7 @@ describe("BusinessDashboard relisting", () => {
 
   it("writes a description edited during the relist", async () => {
     const user = userEvent.setup();
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
     emitListings([expiredListing()]);
 
     const dialog = await openRelistDialog(user);
@@ -1347,7 +1529,7 @@ describe("BusinessDashboard relisting", () => {
 
   it("blocks a changed safety field that is no longer valid", async () => {
     const user = userEvent.setup();
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
     emitListings([expiredListing()]);
 
     const dialog = await openRelistDialog(user);
@@ -1406,7 +1588,7 @@ describe("BusinessDashboard countdown badge", () => {
     vi.useFakeTimers();
     vi.setSystemTime(base);
 
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
     emitListings([listingWindow("day", "Day stew", -HOUR_MS, BADGE_DAY_MS)]);
 
     expect(screen.getByText("24h left")).toBeInTheDocument();
@@ -1420,7 +1602,7 @@ describe("BusinessDashboard countdown badge", () => {
     vi.useFakeTimers();
     vi.setSystemTime(base);
 
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
     emitListings([
       listingWindow("soon", "Soon soup", -HOUR_MS, 90 * MINUTE_MS),
     ]);
@@ -1433,7 +1615,7 @@ describe("BusinessDashboard countdown badge", () => {
     vi.useFakeTimers();
     vi.setSystemTime(base);
 
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
     emitListings([
       listingWindow("urgent", "Urgent pie", -HOUR_MS, 45 * MINUTE_MS),
     ]);
@@ -1448,7 +1630,7 @@ describe("BusinessDashboard countdown badge", () => {
     vi.useFakeTimers();
     vi.setSystemTime(base);
 
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
     emitListings([listingWindow("far", "Far stew", -HOUR_MS, 30 * HOUR_MS)]);
 
     expect(screen.getByText("Far stew")).toBeInTheDocument();
@@ -1457,7 +1639,7 @@ describe("BusinessDashboard countdown badge", () => {
 
   it("keeps expired cards in the Expired tab without a badge", async () => {
     const user = userEvent.setup();
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
     emitListings([
       listingWindow("expired", "Old pie", -5 * HOUR_MS, -3 * HOUR_MS),
     ]);
@@ -1470,7 +1652,7 @@ describe("BusinessDashboard countdown badge", () => {
   });
 
   it("renders nothing for missing or invalid pickup times", () => {
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
     emitListings([
       listingWindow("missing", "Mystery box", 0, 0, {
         pickupStartTime: undefined,
@@ -1488,7 +1670,7 @@ describe("BusinessDashboard countdown badge", () => {
   });
 
   it("re-evaluates the badge when the relist snapshot brings a new window", () => {
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
     emitListings([
       listingWindow("relisted", "Later soup", -HOUR_MS, 2 * HOUR_MS),
     ]);
@@ -1530,7 +1712,7 @@ describe("BusinessDashboard account menu", () => {
   }
 
   it("shows a clickable business identity in the topbar", async () => {
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
     await screen.findByText("Prepared sandwiches");
 
     const button = identityButton();
@@ -1545,7 +1727,7 @@ describe("BusinessDashboard account menu", () => {
 
   it("opens a centered account card with settings and logout", async () => {
     const user = userEvent.setup();
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
 
     const dialog = await openMenu(user);
 
@@ -1562,7 +1744,7 @@ describe("BusinessDashboard account menu", () => {
   it("asks for confirmation instead of signing out straight away", async () => {
     const user = userEvent.setup();
     const onNavigate = vi.fn();
-    render(<BusinessDashboard onNavigate={onNavigate} />);
+    render(<BusinessDashboard onNavigate={onNavigate} mode="listings" />);
 
     const menu = await openMenu(user);
     await user.click(within(menu).getByRole("button", { name: "Log Out" }));
@@ -1580,7 +1762,7 @@ describe("BusinessDashboard account menu", () => {
 
   it("returns to the menu on Cancel without signing out", async () => {
     const user = userEvent.setup();
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
 
     const menu = await openMenu(user);
     await user.click(within(menu).getByRole("button", { name: "Log Out" }));
@@ -1605,7 +1787,7 @@ describe("BusinessDashboard account menu", () => {
         }),
     );
 
-    render(<BusinessDashboard onNavigate={onNavigate} />);
+    render(<BusinessDashboard onNavigate={onNavigate} mode="listings" />);
     const menu = await openMenu(user);
     await user.click(within(menu).getByRole("button", { name: "Log Out" }));
 
@@ -1634,7 +1816,7 @@ describe("BusinessDashboard account menu", () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     signOut.mockRejectedValueOnce(new Error("network down"));
 
-    render(<BusinessDashboard onNavigate={onNavigate} />);
+    render(<BusinessDashboard onNavigate={onNavigate} mode="listings" />);
     const menu = await openMenu(user);
     await user.click(within(menu).getByRole("button", { name: "Log Out" }));
 
@@ -1660,7 +1842,7 @@ describe("BusinessDashboard account menu", () => {
   it("closes the confirmation on Escape without signing out", async () => {
     const user = userEvent.setup();
     const onNavigate = vi.fn();
-    render(<BusinessDashboard onNavigate={onNavigate} />);
+    render(<BusinessDashboard onNavigate={onNavigate} mode="listings" />);
 
     const menu = await openMenu(user);
     await user.click(within(menu).getByRole("button", { name: "Log Out" }));
@@ -1678,7 +1860,7 @@ describe("BusinessDashboard account menu", () => {
 
   it("opens business settings prefilled with Save disabled until dirty", async () => {
     const user = userEvent.setup();
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
 
     const menu = await openMenu(user);
     await user.click(within(menu).getByRole("button", { name: /business settings/i }));
@@ -1707,7 +1889,7 @@ describe("BusinessDashboard account menu", () => {
 
   it("blocks an invalid phone number before saving", async () => {
     const user = userEvent.setup();
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
 
     const menu = await openMenu(user);
     await user.click(within(menu).getByRole("button", { name: /business settings/i }));
@@ -1728,7 +1910,7 @@ describe("BusinessDashboard account menu", () => {
 
   it("saves only the changed fields and returns to the menu", async () => {
     const user = userEvent.setup();
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
 
     const menu = await openMenu(user);
     await user.click(within(menu).getByRole("button", { name: /business settings/i }));
@@ -1762,7 +1944,7 @@ describe("BusinessDashboard account menu", () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     updateAccountProfile.mockRejectedValueOnce(new Error("Save failed."));
 
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
     const menu = await openMenu(user);
     await user.click(within(menu).getByRole("button", { name: /business settings/i }));
 
@@ -1788,7 +1970,7 @@ describe("BusinessDashboard account menu", () => {
 
   it("closes on Escape and returns focus to the identity button", async () => {
     const user = userEvent.setup();
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
 
     await screen.findByText("Prepared sandwiches");
     const opener = identityButton();
@@ -1807,7 +1989,7 @@ describe("BusinessDashboard account menu", () => {
     const onNavigate = vi.fn();
     auth.currentUser = null;
 
-    render(<BusinessDashboard onNavigate={onNavigate} />);
+    render(<BusinessDashboard onNavigate={onNavigate} mode="listings" />);
 
     expect(
       screen.getByRole("heading", { name: "Sign in to manage your listings" }),
@@ -1822,14 +2004,81 @@ describe("BusinessDashboard account menu", () => {
   });
 });
 
+describe("BusinessDashboard view modes", () => {
+  it("defaults to the order console without the listing manager", async () => {
+    render(<BusinessDashboard />);
+
+    expect(
+      await screen.findByRole("heading", { name: "Incoming requests" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Your food listings" }),
+    ).toBeNull();
+    expect(screen.queryByRole("tablist")).toBeNull();
+    // The shell is shared.
+    expect(screen.getByText("Business", { selector: ".business-brand-pill" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Green Leaf Cafe/ }),
+    ).toBeInTheDocument();
+  });
+
+  it("orders mode keeps the filters, rows and courier block", async () => {
+    render(<BusinessDashboard mode="orders" />);
+    await screen.findByRole("heading", { name: "Incoming requests" });
+
+    expect(screen.getByRole("group", { name: "Filter orders" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Your food listings" }),
+    ).toBeNull();
+  });
+
+  it("orders mode carries the pickup-location card beside the orders", async () => {
+    render(<BusinessDashboard mode="orders" />);
+    await screen.findByRole("heading", { name: "Incoming requests" });
+
+    const layout = document.querySelector(".business-orders-layout");
+    expect(layout).not.toBeNull();
+
+    const card = layout.querySelector(".business-sidebar");
+    expect(card).not.toBeNull();
+    expect(
+      within(card).getByRole("heading", { name: "Pickup location" }),
+    ).toBeInTheDocument();
+    expect(
+      within(card).getByRole("button", { name: /Update location/i }),
+    ).toBeInTheDocument();
+    // The layout holds both the order console and the location card.
+    expect(layout.querySelector("#business-orders")).not.toBeNull();
+  });
+
+  it("listings mode shows the listing manager and no request UI", async () => {
+    render(<BusinessDashboard mode="listings" />);
+
+    expect(
+      await screen.findByRole("heading", { name: "Your food listings" }),
+    ).toBeInTheDocument();
+    // The pickup-location card lives with the orders now.
+    expect(document.querySelector(".business-sidebar")).toBeNull();
+    expect(document.querySelector(".business-orders-layout")).toBeNull();
+    expect(screen.getByRole("tablist")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Incoming requests" }),
+    ).toBeNull();
+    expect(screen.queryByRole("group", { name: "Filter orders" })).toBeNull();
+    expect(screen.queryByText("Live deliveries")).toBeNull();
+    // The shell is shared.
+    expect(screen.getByText("Business", { selector: ".business-brand-pill" })).toBeInTheDocument();
+  });
+});
+
 describe("BusinessDashboard incoming requests", () => {
   afterEach(() => {
     auth.currentUser = { uid: "business-1", email: "owner@greenleaf.test" };
   });
 
-  async function renderWithListings() {
-    render(<BusinessDashboard />);
-    await screen.findByText("Prepared sandwiches");
+  async function renderOrdersPage() {
+    render(<BusinessDashboard mode="orders" />);
+    await screen.findByRole("heading", { name: "Incoming requests" });
   }
 
   function requestCard(foodName) {
@@ -1838,12 +2087,12 @@ describe("BusinessDashboard incoming requests", () => {
 
   it("subscribes for the signed-in business only", async () => {
     auth.currentUser = null;
-    render(<BusinessDashboard />);
+    render(<BusinessDashboard mode="listings" />);
     expect(subscribeBusinessRequests).not.toHaveBeenCalled();
 
     auth.currentUser = { uid: "business-1", email: "owner@greenleaf.test" };
     cleanup();
-    await renderWithListings();
+    await renderOrdersPage();
 
     expect(subscribeBusinessRequests).toHaveBeenCalledTimes(1);
     expect(subscribeBusinessRequests).toHaveBeenCalledWith(
@@ -1854,7 +2103,7 @@ describe("BusinessDashboard incoming requests", () => {
   });
 
   it("shows loading, then the empty state", async () => {
-    await renderWithListings();
+    await renderOrdersPage();
 
     expect(screen.getByText("Loading incoming requests...")).toBeInTheDocument();
 
@@ -1868,7 +2117,7 @@ describe("BusinessDashboard incoming requests", () => {
   });
 
   it("ignores requests belonging to another business", async () => {
-    await renderWithListings();
+    await renderOrdersPage();
 
     emitRequests([
       requestFixture({ id: "request-1", foodName: "Requested soup" }),
@@ -1886,7 +2135,7 @@ describe("BusinessDashboard incoming requests", () => {
 
   it("accepts and declines pending requests", async () => {
     const user = userEvent.setup();
-    await renderWithListings();
+    await renderOrdersPage();
 
     emitRequests([
       requestFixture({ id: "request-1", foodName: "Requested soup" }),
@@ -1924,7 +2173,7 @@ describe("BusinessDashboard incoming requests", () => {
 
   it("advances an accepted request to preparing and ready", async () => {
     const user = userEvent.setup();
-    await renderWithListings();
+    await renderOrdersPage();
 
     emitRequests([
       requestFixture({ id: "request-1", status: "accepted" }),
@@ -1961,7 +2210,7 @@ describe("BusinessDashboard incoming requests", () => {
   });
 
   it("shows awaiting volunteer for a delivery request with no actions", async () => {
-    await renderWithListings();
+    await renderOrdersPage();
 
     emitRequests([
       requestFixture({
@@ -1977,11 +2226,17 @@ describe("BusinessDashboard incoming requests", () => {
     expect(within(card).getByText("Awaiting volunteer")).toBeInTheDocument();
     expect(within(card).getByText("Free delivery")).toBeInTheDocument();
     expect(within(card).getByText("5 Pine St")).toBeInTheDocument();
-    expect(within(card).queryAllByRole("button")).toHaveLength(0);
+    // No order actions are offered on this row; the details toggle is the only
+    // button it carries.
+    expect(
+      within(card)
+        .queryAllByRole("button")
+        .map((button) => button.textContent.trim()),
+    ).toEqual(["Details"]);
   });
 
   it("shows the assigned volunteer and flags an incomplete delivery location", async () => {
-    await renderWithListings();
+    await renderOrdersPage();
 
     emitRequests([
       requestFixture({
@@ -2022,7 +2277,7 @@ describe("BusinessDashboard incoming requests", () => {
   });
 
   it("shows a volunteer line without a name when only the id is stored", async () => {
-    await renderWithListings();
+    await renderOrdersPage();
 
     emitRequests([
       requestFixture({
@@ -2042,7 +2297,7 @@ describe("BusinessDashboard incoming requests", () => {
 
   it("completes a ready pickup request", async () => {
     const user = userEvent.setup();
-    await renderWithListings();
+    await renderOrdersPage();
 
     emitRequests([requestFixture({ id: "request-1", status: "ready" })]);
 
@@ -2060,8 +2315,9 @@ describe("BusinessDashboard incoming requests", () => {
     expect(screen.getByText("Pickup completed.")).toBeInTheDocument();
   });
 
-  it("renders the status labels for every stage", async () => {
-    await renderWithListings();
+  it("renders the status labels for every stage, one filter at a time", async () => {
+    const user = userEvent.setup();
+    await renderOrdersPage();
 
     emitRequests([
       requestFixture({ id: "r-pending", foodName: "Pending food", status: "pending" }),
@@ -2071,13 +2327,203 @@ describe("BusinessDashboard incoming requests", () => {
       requestFixture({ id: "r-assigned", foodName: "Assigned food", method: "delivery", status: "volunteer_assigned" }),
     ]);
 
+    // Pending orders are waiting, so New is the default filter.
     expect(screen.getByText("Pending business approval")).toBeInTheDocument();
+    expect(screen.queryByText("Declined")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^New\b/ })).toHaveTextContent("1");
+    expect(screen.getByRole("button", { name: /^Active\b/ })).toHaveTextContent("2");
+    expect(screen.getByRole("button", { name: /^Completed\b/ })).toHaveTextContent(
+      "2",
+    );
+
+    await user.click(screen.getByRole("button", { name: /^Active\b/ }));
+    // Scope to the orders list: main's Donation confirmations panel also names
+    // the finished stages in its own list.
+    const orders = document.querySelector("#business-orders");
+    expect(within(orders).getByText("Picked up")).toBeInTheDocument();
+    expect(within(orders).getByText("Volunteer assigned")).toBeInTheDocument();
+    expect(screen.queryByText("Pending business approval")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /^Completed\b/ }));
     expect(screen.getByText("Declined")).toBeInTheDocument();
-    expect(screen.getByText("Picked up")).toBeInTheDocument();
-    expect(screen.getByText("Completed")).toBeInTheDocument();
-    expect(screen.getByText("Volunteer assigned")).toBeInTheDocument();
+    expect(
+      screen.getByText("Completed", { selector: ".business-request-status" }),
+    ).toBeInTheDocument();
+
     // Declined and completed drop out of the active count.
     expect(screen.getByLabelText("3 active requests")).toHaveTextContent("3");
+  });
+
+  it("hands the alert the loaded orders, never a half-loaded list", async () => {
+    await renderOrdersPage();
+
+    // Nothing has arrived yet: the alert must not seed from an empty array.
+    expect(newOrderAlertMock.mock.calls.at(-1)[0].requests).toBeUndefined();
+
+    emitRequests([requestFixture({ id: "request-1", status: "pending" })]);
+
+    const props = newOrderAlertMock.mock.calls.at(-1)[0];
+    expect(props.requests).toHaveLength(1);
+    expect(props.requests[0]).toMatchObject({ id: "request-1", status: "pending" });
+    expect(typeof props.onViewOrders).toBe("function");
+  });
+
+  it("offers a three-chip order filter that defaults to the waiting work", async () => {
+    const user = userEvent.setup();
+    await renderOrdersPage();
+
+    const group = screen.getByRole("group", { name: "Filter orders" });
+    expect(within(group).getAllByRole("button")).toHaveLength(3);
+
+    emitRequests([
+      requestFixture({ id: "request-1", status: "pending" }),
+      requestFixture({ id: "request-2", foodName: "Second soup", status: "preparing" }),
+      requestFixture({ id: "request-3", foodName: "Old soup", status: "completed" }),
+    ]);
+
+    const chip = (name) => screen.getByRole("button", { name: new RegExp(`^${name}\\b`) });
+    expect(chip("New")).toHaveAttribute("aria-pressed", "true");
+    expect(chip("Active")).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByText("Old soup")).not.toBeInTheDocument();
+
+    await user.click(chip("Active"));
+    expect(screen.getByText("Second soup")).toBeInTheDocument();
+    expect(screen.queryByText("Requested soup")).not.toBeInTheDocument();
+
+    await user.click(chip("Completed"));
+    expect(screen.getByText("Old soup")).toBeInTheDocument();
+    expect(screen.queryByText("Second soup")).not.toBeInTheDocument();
+  });
+
+  it("falls back to the Active filter when nothing is waiting", async () => {
+    await renderOrdersPage();
+
+    emitRequests([requestFixture({ id: "request-1", status: "preparing" })]);
+
+    expect(screen.getByRole("button", { name: /^Active\b/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByText("Requested soup")).toBeInTheDocument();
+  });
+
+  it("switches to the New filter when the alert asks to view orders", async () => {
+    await renderOrdersPage();
+
+    emitRequests([
+      requestFixture({ id: "request-1", status: "pending" }),
+      requestFixture({ id: "request-2", foodName: "Second soup", status: "completed" }),
+    ]);
+
+    act(() => {
+      newOrderAlertMock.mock.calls.at(-1)[0].onViewOrders();
+    });
+
+    expect(screen.getByRole("button", { name: /^New\b/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByText("Requested soup")).toBeInTheDocument();
+    expect(screen.queryByText("Second soup")).not.toBeInTheDocument();
+  });
+
+  it("expands and collapses a row's details", async () => {
+    const user = userEvent.setup();
+    await renderOrdersPage();
+
+    emitRequests([requestFixture({ id: "request-1", status: "pending" })]);
+
+    const row = requestCard("Requested soup");
+    expect(row).toHaveAttribute("data-collapsed", "true");
+
+    const toggle = within(row).getByRole("button", { name: "Details" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+    await user.click(toggle);
+
+    expect(row).toHaveAttribute("data-collapsed", "false");
+    expect(
+      within(row).getByRole("button", { name: "Hide details" }),
+    ).toHaveAttribute("aria-expanded", "true");
+
+    await user.click(within(row).getByRole("button", { name: "Hide details" }));
+    expect(row).toHaveAttribute("data-collapsed", "true");
+  });
+
+  it("shows live courier tracking for an accepted delivery of this business", async () => {
+    await renderOrdersPage();
+
+    emitRequests([
+      requestFixture({
+        id: "request-1",
+        method: "delivery",
+        status: "volunteer_assigned",
+        foodName: "Requested soup",
+      }),
+    ]);
+    emitDeliveries([
+      {
+        id: "delivery-1",
+        requestId: "request-1",
+        businessId: "business-1",
+        status: "accepted",
+        volunteerName: "Maya Chen",
+        pickupLocation: { latitude: 40.7411, longitude: -73.9897 },
+        deliveryLocation: { latitude: 40.71, longitude: -73.95 },
+      },
+    ]);
+
+    expect(subscribeBusinessDeliveries).toHaveBeenCalledWith(
+      "business-1",
+      expect.any(Function),
+      expect.any(Function),
+    );
+    expect(
+      screen.getByRole("heading", { name: "Live deliveries" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Driver: Maya Chen")).toBeInTheDocument();
+    expect(screen.getByText("Driver picking up")).toBeInTheDocument();
+  });
+
+  it("keeps the courier section hidden when nothing is live", async () => {
+    await renderOrdersPage();
+
+    emitRequests([
+      requestFixture({ id: "request-1", method: "delivery", status: "awaiting_volunteer" }),
+    ]);
+    // Still on the marketplace, not accepted by anyone yet.
+    emitDeliveries([
+      {
+        id: "delivery-1",
+        requestId: "request-1",
+        businessId: "business-1",
+        status: "available",
+      },
+    ]);
+
+    expect(screen.queryByRole("heading", { name: "Live deliveries" })).toBeNull();
+    expect(screen.queryByText(/Driver:/)).toBeNull();
+  });
+
+  it("ignores deliveries whose order is not one of this business's", async () => {
+    await renderOrdersPage();
+
+    emitRequests([
+      requestFixture({ id: "request-1", method: "delivery", status: "volunteer_assigned" }),
+    ]);
+    // The linked request is unknown here, so the card cannot be trusted to be ours.
+    emitDeliveries([
+      {
+        id: "delivery-2",
+        requestId: "request-other",
+        businessId: "business-2",
+        status: "accepted",
+        volunteerName: "Someone else",
+      },
+    ]);
+
+    expect(screen.queryByRole("heading", { name: "Live deliveries" })).toBeNull();
+    expect(screen.queryByText("Someone else")).toBeNull();
   });
 
   it("shows the failure message and re-enables the actions", async () => {
@@ -2086,7 +2532,7 @@ describe("BusinessDashboard incoming requests", () => {
     respondToRequest.mockRejectedValueOnce(
       new Error("This request has already been handled."),
     );
-    await renderWithListings();
+    await renderOrdersPage();
 
     emitRequests([requestFixture({ id: "request-1" })]);
 

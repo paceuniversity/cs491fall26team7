@@ -86,25 +86,45 @@
 }
 
 /* Account menu opener on the hero gradient. */
+/* Logo + account circle, the same top row the recipient pages use. */
+.delivery-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+  padding: 14px 20px;
+  background: #ffffff;
+  border: 1px solid var(--delivery-border);
+  border-radius: 20px;
+  box-shadow: 0 8px 24px rgb(36 61 50 / 8%);
+}
+
+.delivery-topbar .replate-logo {
+  flex-shrink: 0;
+  font-size: 26px;
+}
+
 .delivery-account-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 44px;
-  height: 44px;
-  color: #ffffff;
-  font-size: 22px;
-  background: rgb(255 255 255 / 16%);
-  border: 1px solid rgb(255 255 255 / 34%);
+  width: 46px;
+  height: 46px;
+  margin-left: auto;
+  color: var(--delivery-teal);
+  font-size: 26px;
+  background: #e8f3ef;
+  border: none;
   border-radius: 50%;
   cursor: pointer;
-  transition: background 160ms ease, border-color 160ms ease;
+  transition: background 160ms ease, transform 160ms ease;
 }
 
 .delivery-account-button:hover {
-  background: rgb(255 255 255 / 24%);
-  border-color: rgb(255 255 255 / 45%);
+  background: #d4eee5;
+  transform: scale(1.05);
 }
 
 .delivery-account-button:focus-visible {
@@ -438,6 +458,28 @@
   border-radius: 18px;
 }
 
+/* Route feedback for an accepted delivery: distance, drive time and the local
+   arrival clock the volunteer can plan around. */
+.delivery-route-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0;
+  color: #0f6b4f;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.delivery-route-line i {
+  font-size: 0.95rem;
+}
+
+.delivery-route-line--muted {
+  color: #60756a;
+  font-weight: 600;
+}
+
 .delivery-stop {
   display: flex;
   gap: 12px;
@@ -494,43 +536,6 @@
   height: 18px;
   margin: 2px 0 2px 16px;
   border-left: 2px dashed #b9d6cb;
-}
-
-/* Muted chip for deliveries that matched without any area data. */
-.delivery-area-note {
-  display: inline-flex;
-  gap: 8px;
-  align-items: center;
-  margin: 0 0 12px;
-  padding: 6px 12px;
-  color: var(--delivery-muted);
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  background: #f4f7f6;
-  border: 1px solid #e1e8e5;
-  border-radius: 999px;
-}
-
-.delivery-area-note i {
-  color: var(--delivery-muted);
-  font-size: 0.9rem;
-}
-
-.delivery-directions {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  margin-top: 14px;
-  color: var(--delivery-navy);
-  font-size: 0.86rem;
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.delivery-directions:hover {
-  text-decoration: underline;
 }
 
 .delivery-time-row {
@@ -631,8 +636,7 @@
 }
 
 .delivery-refresh:focus-visible,
-.delivery-primary:focus-visible,
-.delivery-directions:focus-visible {
+.delivery-primary:focus-visible {
   outline: 3px solid #8eae92;
   outline-offset: 3px;
 }

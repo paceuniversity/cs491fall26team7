@@ -7,7 +7,7 @@
 
   display: flex;
   justify-content: space-around;
-  align-items: stretch;
+  align-items: center;
   gap: 8px;
 
   background: #ffffff;
@@ -15,16 +15,17 @@
   box-shadow: 0 -4px 20px rgba(40, 70, 45, 0.07);
 
   padding: 10px 16px;
+  /* US47: keep the bar clear of the iOS home indicator. */
   padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
-
   box-sizing: border-box;
   z-index: 1000;
 }
 
 #root .bottom-nav button {
-  flex: 1 1 0;
+  flex: 1;
   min-width: 0;
   max-width: 180px;
+  /* US47: a 44px target keeps the bar tappable, and long labels wrap. */
   min-height: 44px;
 
   display: flex;
@@ -47,7 +48,6 @@
   font-weight: 500;
   line-height: 1.3;
   text-align: center;
-
   white-space: normal;
   overflow-wrap: anywhere;
 
@@ -61,59 +61,10 @@
   flex-shrink: 0;
 }
 
-#root .bottom-nav button:hover {
-  background: #e7f3f0;
-  color: #41694c;
-  transform: none;
-  box-shadow: none;
-}
-
-#root .bottom-nav button.active {
-  background: #e8f1e4;
-  color: #17c59c;
-  font-weight: 700;
-}
-
-#root .bottom-nav button:focus-visible {
-  outline: 2px solid #17c59c;
-  outline-offset: 2px;
-}
-
-/* US47: Mobile navigation */
-@media (max-width: 600px) {
-  .bottom-nav {
-    justify-content: space-evenly;
-    gap: 2px;
-
-    padding: 8px 4px;
-    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
-  }
-
-  #root .bottom-nav button {
-    flex: 1 1 0;
-    min-width: 0;
-    max-width: 120px;
-    padding: 6px 2px;
-    font-size: 10px;
-    gap: 4px;
-  }
-
-  .bottom-nav button i {
-    font-size: 19px;
-  }
-}
-
-/* US47: Smaller mobile devices */
-@media (max-width: 360px) {
-  #root .bottom-nav button {
-    font-size: 9px;
-    padding: 5px 2px;
-  }
-
-  .bottom-nav button i {
-    font-size: 18px;
-  }
-}
+/* The button is a column flex, so the label and its badge need this row of
+   their own: without it the pill would drop below the label and make the
+   buttons (and so the bar) taller than their normal height. */
+/* US47: the two labels swap at the phone breakpoint; only one is ever read. */
 .nav-label-desktop {
   display: inline;
 }
@@ -122,12 +73,115 @@
   display: none;
 }
 
+#root .bottom-nav .bottom-nav-label-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Pending-order count: a small teal pill that sits beside the label without
+   wrapping it onto a second line or growing the bar. */
+.bottom-nav-badge {
+  display: inline-block;
+  min-width: 18px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #0f766e;
+  color: #ffffff;
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+  box-sizing: border-box;
+  white-space: nowrap;
+}
+
+#root .bottom-nav button:hover {
+  background: #e7f3f0;
+  color: #41694c;
+  transform: none;
+  box-shadow: none;
+}
+
+/* The active tab must stay bright teal in every state: the plain :hover rule
+   above would otherwise be able to repaint it dark green if the order ever
+   changed, so the hover/focus/pressed states are pinned here explicitly. */
+#root .bottom-nav button.active,
+#root .bottom-nav button.active:hover,
+#root .bottom-nav button.active:focus-visible,
+#root .bottom-nav button.active:active {
+  background: #e6f7f1;
+  color: #17c59c;
+  font-weight: 700;
+  /* inset ring keeps the teal outline without changing the bar height */
+  box-shadow: inset 0 0 0 1px #a7e3d2;
+}
+
+#root .bottom-nav button:focus-visible {
+  outline: 2px solid #17c59c;
+  outline-offset: 2px;
+}
+
+body {
+  padding-bottom: 90px;
+}
+
+/* A recipient has six tabs. At 360 px they all have to share one row rather
+   than scroll or hide, so the buttons shrink evenly and the labels wrap onto a
+   second line instead of being truncated away. */
 @media (max-width: 600px) {
+  .bottom-nav {
+    justify-content: space-between;
+    gap: 2px;
+    padding: 6px 4px;
+    padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+    overflow-x: visible;
+  }
+
   .nav-label-desktop {
     display: none;
   }
 
   .nav-label-mobile {
     display: inline;
+  }
+
+  #root .bottom-nav button {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: none;
+    gap: 3px;
+    padding: 6px 2px;
+    font-size: 9.5px;
+    line-height: 1.15;
+  }
+
+  #root .bottom-nav button i {
+    font-size: 18px;
+  }
+
+  #root .bottom-nav .bottom-nav-label {
+    overflow-wrap: anywhere;
+  }
+
+  .bottom-nav-badge {
+    min-width: 14px;
+    padding: 0 4px;
+    font-size: 0.55rem;
+  }
+}
+
+/* US47: the smallest phones trade a little more size for one row of tabs. */
+@media (max-width: 360px) {
+  #root .bottom-nav button {
+    font-size: 9px;
+    padding: 5px 2px;
+  }
+
+  #root .bottom-nav button i {
+    font-size: 18px;
   }
 }

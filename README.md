@@ -15,6 +15,19 @@ Product Owner: Sophia
 
 ## App description
 
+## Running the app locally
+
+The front end lives in `RePlate/`. With Node.js 20.19+ (22.12+ to run the tests):
+
+```bash
+cd RePlate
+npm install
+npm run dev      # http://localhost:5173
+```
+
+See [RePlate/README.md](RePlate/README.md) for the full script list, VS Code
+setup, the optional Mapbox key override and the Firestore rules tests.
+
 ## Idea Proposal
 [Idea Proposal](https://docs.google.com/document/d/1oKVmn7SFqFEw2u8LCEoGLwmfLip7YLTI/edit?usp=sharing&ouid=110412282893426883739&rtpof=true&sd=true)
 

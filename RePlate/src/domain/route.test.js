@@ -1,134 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  OSRM_ROUTE_BASE,
-  buildRouteUrl,
-  formatRouteSummary,
-  parseOsrmRoute,
-} from "./route";
-
-const PICKUP = { latitude: 40.7411, longitude: -73.9897 };
-const DROPOFF = { latitude: 40.71, longitude: -73.95 };
-
-describe("buildRouteUrl", () => {
-  it("orders coordinates as lon,lat pairs with fixed precision", () => {
-    expect(buildRouteUrl(PICKUP, DROPOFF)).toBe(
-      "https://router.project-osrm.org/route/v1/driving/-73.98970,40.74110;-73.95000,40.71000?overview=full&geometries=geojson",
-    );
-    expect(buildRouteUrl(PICKUP, DROPOFF)).toContain(OSRM_ROUTE_BASE);
-  });
-
-  it("returns null for missing or unusable points", () => {
-    expect(buildRouteUrl(null, DROPOFF)).toBeNull();
-    expect(buildRouteUrl(PICKUP, undefined)).toBeNull();
-    expect(buildRouteUrl({ latitude: 40.7 }, DROPOFF)).toBeNull();
-    expect(
-      buildRouteUrl({ latitude: Number.NaN, longitude: -73.9 }, DROPOFF),
-    ).toBeNull();
-    expect(
-      buildRouteUrl(PICKUP, { latitude: "40.7", longitude: -73.9 }),
-    ).toBeNull();
-  });
-});
-
-describe("parseOsrmRoute", () => {
-  const payload = {
-    code: "Ok",
-    routes: [
-      {
-        distance: 5230.4,
-        duration: 742.8,
-        geometry: {
-          coordinates: [
-            [-73.9897, 40.7411],
-            [-73.97, 40.73],
-            [-73.95, 40.71],
-          ],
-        },
-      },
-    ],
-  };
-
-  it("converts GeoJSON lon/lat pairs to Leaflet lat/lng", () => {
-    const route = parseOsrmRoute(payload);
-
-    expect(route).toEqual({
-      points: [
-        [40.7411, -73.9897],
-        [40.73, -73.97],
-        [40.71, -73.95],
-      ],
-      distanceMeters: 5230.4,
-      durationSeconds: 742.8,
-    });
-  });
-
-  it("rejects error, empty and malformed payloads", () => {
-    expect(parseOsrmRoute(null)).toBeNull();
-    expect(parseOsrmRoute(undefined)).toBeNull();
-    expect(parseOsrmRoute({ code: "NoRoute", routes: [] })).toBeNull();
-    expect(parseOsrmRoute({ code: "Ok", routes: [] })).toBeNull();
-    expect(parseOsrmRoute({ code: "Ok" })).toBeNull();
-    expect(
-      parseOsrmRoute({ code: "Ok", routes: [{ geometry: { coordinates: [] } }] }),
-    ).toBeNull();
-    expect(
-      parseOsrmRoute({
-        code: "Ok",
-        routes: [{ geometry: { coordinates: [[-73.98, 40.74]] } }],
-      }),
-    ).toBeNull();
-    expect(
-      parseOsrmRoute({
-        code: "Ok",
-        routes: [
-          {
-            geometry: {
-              coordinates: [
-                [-73.98, 40.74],
-                [-73.98],
-              ],
-            },
-          },
-        ],
-      }),
-    ).toBeNull();
-    expect(
-      parseOsrmRoute({
-        code: "Ok",
-        routes: [
-          {
-            geometry: {
-              coordinates: [
-                [-73.98, 40.74],
-                [-200, 40.7],
-              ],
-            },
-          },
-        ],
-      }),
-    ).toBeNull();
-  });
-
-  it("keeps missing distance and duration as null", () => {
-    const route = parseOsrmRoute({
-      code: "Ok",
-      routes: [
-        {
-          geometry: {
-            coordinates: [
-              [-73.98, 40.74],
-              [-73.97, 40.73],
-            ],
-          },
-        },
-      ],
-    });
-
-    expect(route.points).toHaveLength(2);
-    expect(route.distanceMeters).toBeNull();
-    expect(route.durationSeconds).toBeNull();
-  });
-});
+import { formatArrivalTime, formatRouteSummary } from "./route";
 
 describe("formatRouteSummary", () => {
   it("formats kilometres and minutes", () => {
@@ -146,13 +17,63 @@ describe("formatRouteSummary", () => {
     expect(formatRouteSummary(Number.NaN, 90)).toBe("2 min drive");
   });
 
-  it("drops the duration when it is unknown", () => {
+  it("drops the duration when it is unknown, and the word drive with it", () => {
     expect(formatRouteSummary(5200, null)).toBe("5.2 km");
+    expect(formatRouteSummary(5200, null)).not.toContain("drive");
+    expect(formatRouteSummary(5200, 0)).not.toContain("drive");
   });
 
   it("returns an empty string for unusable input", () => {
     expect(formatRouteSummary(null, null)).toBe("");
     expect(formatRouteSummary(-5, -5)).toBe("");
     expect(formatRouteSummary("5", "10")).toBe("");
+  });
+});
+
+describe("formatArrivalTime", () => {
+  // Local wall clock, so the assertion holds in any timezone.
+  const sixFortyOne = new Date(2026, 0, 15, 18, 41, 0);
+
+  it("adds the duration and prints the local clock time", () => {
+    expect(formatArrivalTime(sixFortyOne, 180)).toBe("6:44 PM");
+    expect(formatArrivalTime(sixFortyOne.getTime(), 180)).toBe("6:44 PM");
+  });
+
+  it("rounds the arrival up to the next whole minute", () => {
+    // 6:41:00 + 90s = 6:42:30, which is promised as 6:43.
+    expect(formatArrivalTime(sixFortyOne, 90)).toBe("6:43 PM");
+    // A clock that already carries seconds is rounded up too.
+    expect(formatArrivalTime(new Date(2026, 0, 15, 18, 41, 30), 60)).toBe("6:43 PM");
+    // An exact minute boundary is not pushed any further.
+    expect(formatArrivalTime(new Date(2026, 0, 15, 18, 41, 30), 30)).toBe("6:42 PM");
+  });
+
+  it("returns the current minute for a zero duration", () => {
+    expect(formatArrivalTime(sixFortyOne, 0)).toBe("6:41 PM");
+    expect(formatArrivalTime(new Date(2026, 0, 15, 18, 41, 1), 0)).toBe("6:42 PM");
+  });
+
+  it("returns an empty string for a missing or unusable duration", () => {
+    expect(formatArrivalTime(sixFortyOne, null)).toBe("");
+    expect(formatArrivalTime(sixFortyOne, undefined)).toBe("");
+    expect(formatArrivalTime(sixFortyOne, Number.NaN)).toBe("");
+    expect(formatArrivalTime(sixFortyOne, Number.POSITIVE_INFINITY)).toBe("");
+    expect(formatArrivalTime(sixFortyOne, -30)).toBe("");
+    expect(formatArrivalTime(sixFortyOne, "180")).toBe("");
+  });
+
+  it("returns an empty string for an invalid clock", () => {
+    expect(formatArrivalTime(null, 180)).toBe("");
+    expect(formatArrivalTime(undefined, 180)).toBe("");
+    expect(formatArrivalTime(new Date(Number.NaN), 180)).toBe("");
+    expect(formatArrivalTime("not a date", 180)).toBe("");
+    expect(formatArrivalTime(Number.POSITIVE_INFINITY, 180)).toBe("");
+  });
+
+  it("rolls over to the next day when the duration crosses midnight", () => {
+    const elevenFiftyEight = new Date(2026, 0, 15, 23, 58, 0);
+
+    expect(formatArrivalTime(elevenFiftyEight, 300)).toBe("12:03 AM");
+    expect(formatArrivalTime(elevenFiftyEight, 120)).toBe("12:00 AM");
   });
 });

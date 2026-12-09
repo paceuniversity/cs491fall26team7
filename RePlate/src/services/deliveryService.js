@@ -2,6 +2,7 @@ import {
   collection,
   doc,
   getDocs,
+  onSnapshot,
   query,
   runTransaction,
   serverTimestamp,
@@ -100,6 +101,66 @@ export async function acceptDeliveryRequest(deliveryId, volunteerId, options = {
       volunteerId,
       volunteerName,
     };
+  });
+}
+
+const SHAREABLE_STATUSES = Object.freeze([
+  DELIVERY_STATUS.ACCEPTED,
+  DELIVERY_STATUS.PICKED_UP,
+]);
+
+// Shares the volunteer's real device position while a delivery is in progress.
+// Never called before the volunteer opts in, and never with invented values.
+export async function shareVolunteerLocation(
+  deliveryId,
+  volunteerId,
+  { latitude, longitude } = {},
+) {
+  if (!deliveryId || !volunteerId) {
+    throw new Error("A delivery and volunteer are required.");
+  }
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+    throw new Error("A valid location is required.");
+  }
+
+  const deliveryReference = doc(db, DELIVERY_REQUESTS_COLLECTION, deliveryId);
+
+  return runTransaction(db, async (transaction) => {
+    const deliverySnapshot = await transaction.get(deliveryReference);
+    if (!deliverySnapshot.exists()) {
+      throw new Error("This delivery request no longer exists.");
+    }
+
+    const delivery = deliverySnapshot.data();
+    if (delivery.volunteerId !== volunteerId) {
+      throw new Error("Only the assigned volunteer can share this location.");
+    }
+    if (!SHAREABLE_STATUSES.includes(delivery.status)) {
+      throw new Error("This delivery is not in progress.");
+    }
+
+    const volunteerLocation = { latitude, longitude, updatedAt: serverTimestamp() };
+
+    transaction.update(deliveryReference, {
+      volunteerLocation,
+      updatedAt: serverTimestamp(),
+    });
+
+    const requestReference = delivery.requestId
+      ? doc(db, FOOD_REQUESTS_COLLECTION, delivery.requestId)
+      : null;
+    const requestSnapshot = requestReference
+      ? await transaction.get(requestReference)
+      : null;
+
+    if (requestReference && requestSnapshot?.exists()) {
+      transaction.update(requestReference, {
+        volunteerLocation,
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    return { id: deliverySnapshot.id, ...delivery, volunteerLocation };
   });
 }
 
@@ -232,6 +293,12 @@ function compareNewestFirst(first, second) {
   return 0;
 }
 
+// The business dashboard only cares about the latest change, so this reuses
+// toSortableTime and leaves rows without a readable updatedAt at the end.
+function compareUpdatedAtNewestFirst(first, second) {
+  return toSortableTime(second.updatedAt) - toSortableTime(first.updatedAt);
+}
+
 export async function getCompletedDeliveries(volunteerId) {
   if (!volunteerId) return [];
 
@@ -248,4 +315,28 @@ export async function getCompletedDeliveries(volunteerId) {
     }))
     .filter((delivery) => delivery.status === DELIVERY_STATUS.DELIVERED)
     .sort(compareNewestFirst);
+}
+
+// A business watches its own deliveries with one equality filter, so Firestore
+// needs no composite index. Ordering happens client side on updatedAt.
+export function subscribeBusinessDeliveries(businessId, onNext, onError) {
+  if (!businessId) return () => {};
+
+  return onSnapshot(
+    query(
+      collection(db, DELIVERY_REQUESTS_COLLECTION),
+      where("businessId", "==", businessId),
+    ),
+    (snapshot) =>
+      onNext(
+        // Sort a copy so the snapshot's own array is never reordered.
+        snapshot.docs
+          .map((deliveryDocument) => ({
+            id: deliveryDocument.id,
+            ...deliveryDocument.data(),
+          }))
+          .sort(compareUpdatedAtNewestFirst),
+      ),
+    onError,
+  );
 }
