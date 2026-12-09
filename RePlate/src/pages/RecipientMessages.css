@@ -1,0 +1,145 @@
+.recipient-messages {
+    --message-navy: #0a647d;
+    --message-teal: #17c59c;
+    --message-green: #376f5b;
+    --message-ink: #243d32;
+    --message-muted: #60756a;
+    --message-border: #cfe1da;
+  
+    width: min(1080px, calc(100% - 40px));
+    margin: 0 auto 110px;
+    padding-top: 32px;
+    color: var(--message-ink);
+    text-align: left;
+  }
+  
+  .messages-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 32px;
+    padding: 34px;
+    color: #ffffff;
+    background:
+      radial-gradient(circle at 92% 10%, rgb(255 255 255 / 18%) 0 90px, transparent 91px),
+      linear-gradient(135deg, var(--message-navy), #168a8d);
+    border: 1px solid rgb(23 197 156 / 45%);
+    border-radius: 24px;
+    box-shadow: 0 14px 34px rgb(10 100 125 / 18%);
+  }
+  
+  .messages-heading h1,
+  .recipient-messages > h1 {
+    margin: 0 0 10px;
+    color: #ffffff;
+    font-size: clamp(1.8rem, 4vw, 2.6rem);
+  }
+  
+  .recipient-messages > h1 {
+    color: var(--message-navy);
+  }
+  
+  .messages-heading p {
+    margin: 0;
+    color: #e5fffa;
+  }
+  
+  .messages-heading button,
+  .prompt-list button {
+    min-height: 44px;
+    padding: 11px 18px;
+    font-weight: 700;
+    border-radius: 12px;
+    cursor: pointer;
+  }
+  
+  .messages-heading button {
+    flex-shrink: 0;
+    color: var(--message-navy);
+    background: #ffffff;
+    border: 0;
+  }
+  
+  .prompt-list {
+    display: grid;
+    gap: 10px;
+  }
+  
+  .prompt-list button {
+    color: #ffffff;
+    text-align: left;
+    background: var(--message-green);
+    border: 1px solid transparent;
+  }
+  
+  .prompt-list button:disabled {
+    cursor: not-allowed;
+    opacity: 0.65;
+  }
+  
+  .messages-heading button:focus-visible,
+  .prompt-list button:focus-visible {
+    outline: 3px solid var(--message-teal);
+    outline-offset: 3px;
+  }
+  
+  .recipient-messages > [role="alert"],
+  .recipient-messages > [role="status"] {
+    margin: 18px 0;
+    padding: 14px 18px;
+    background: #ffffff;
+    border: 1px solid var(--message-border);
+    border-left: 5px solid var(--message-teal);
+    border-radius: 12px;
+  }
+  
+  .recipient-messages > [role="alert"] {
+    color: #8a302c;
+    background: #fff7f6;
+    border-color: #efcbc8;
+    border-left-color: #b94b47;
+  }
+  
+  .message-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 22px;
+  }
+  
+  .message-card {
+    padding: 24px;
+    background: #ffffff;
+    border: 1px solid var(--message-border);
+    border-top: 5px solid var(--message-teal);
+    border-radius: 18px;
+    box-shadow: 0 8px 24px rgb(36 61 50 / 9%);
+  }
+  
+  .message-card h2 {
+    margin: 0 0 8px;
+    color: var(--message-navy);
+  }
+  
+  .message-card p {
+    margin: 0 0 16px;
+    color: var(--message-muted);
+  }
+  
+  @media (max-width: 600px) {
+    .recipient-messages {
+      width: min(100% - 24px, 1080px);
+      padding-top: 18px;
+    }
+  
+    .messages-heading {
+      flex-direction: column;
+      padding: 26px 22px;
+    }
+  
+    .messages-heading button,
+    .prompt-list button {
+      width: 100%;
+    }
+  }
+  

@@ -37,6 +37,11 @@ const NAV_ITEMS = [
     icon: "bi-universal-access",
   },
   {
+    page: "delivery-messages",
+    label: "Delivery Messages",
+    icon: "bi-chat-left-text",
+  },
+  {
     page: "volunteer-deliveries",
     label: "Volunteer Deliveries",
     shortLabel: "Deliveries",

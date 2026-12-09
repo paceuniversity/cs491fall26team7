@@ -22,6 +22,7 @@ import VolunteerTraining from "./pages/VolunteerTraining";
 import { applyTextSize, loadSavedSize } from "./components/textSize";
 import ReportIssue from "./pages/ReportIssue";
 import RoleRoute from "./components/RoleRoute";
+import RecipientMessages from "./pages/RecipientMessages";
 
 // US12: apply the user's saved text size as soon as the app starts
 applyTextSize(loadSavedSize());
@@ -125,7 +126,9 @@ function App() {
         {page === "volunteer-deliveries" && (
           <VolunteerDeliveries profile={profile} onNavigate={setPage} />
         )}
-
+        {page === "delivery-messages" && (
+          <RecipientMessages profile={profile} setPage={setPage} />
+        )}
         {page === "admin" && (
           <AdminRoute>
             <AdminDashboard setPage={setPage} />
