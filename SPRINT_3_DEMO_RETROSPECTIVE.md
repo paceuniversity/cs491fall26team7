@@ -43,17 +43,19 @@ Finish the stories carried over from Sprint 2 and deliver the Sprint 3 quality s
 
 ## Application screenshots
 
+
 Screenshots for this retrospective are in a separate file.
 
 ## Sprint burndown
 
+```mermaid
 ```mermaid
 xychart-beta
     title "Sprint 3 Planned vs. Actual Burndown"
     x-axis ["11/30", "12/02", "12/06", "12/08", "12/09"]
     y-axis "Remaining story points" 0 --> 70
     line [70, 53, 35, 18, 0]
-    line [70, 70, 67, 32, 0]
+    line [70, 62, 60, 37, 0]
 ```
 
 - **Blue line:** Planned burndown
