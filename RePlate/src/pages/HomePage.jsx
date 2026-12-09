@@ -69,11 +69,22 @@ function scrollToSection(sectionId) {
     behavior: prefersReducedMotion() ? "auto" : "smooth",
     block: "start",
   });
+
+  // US40: move keyboard and screen-reader focus to the section too,
+  // not just the scroll position
+  if (typeof target.focus === "function") {
+    target.focus({ preventScroll: true });
+  }
 }
 
 export default function HomePage({ setPage, profile }) {
   return (
     <div className="home-page">
+      {/* US40: lets keyboard users jump past the navigation */}
+      <a className="skip-link" href="#home-main">
+        Skip to main content
+      </a>
+
       <header className="home-nav">
         <div className="home-nav-inner">
           <RePlateLogo className="replate-logo--header" />
@@ -99,8 +110,8 @@ export default function HomePage({ setPage, profile }) {
                 type="button"
                 className="profile-icon-button"
                 onClick={() => setPage("account-settings")}
-                title="Account menu"
-                aria-label="Account menu"
+                title="Account settings"
+                aria-label="Account settings"
               >
                 <i className="bi bi-person-circle" aria-hidden="true"></i>
               </button>
@@ -126,7 +137,7 @@ export default function HomePage({ setPage, profile }) {
         </div>
       </header>
 
-      <main>
+      <main id="home-main" tabIndex={-1}>
         <section className="home-hero" aria-labelledby="home-hero-title">
           <div className="home-hero-copy">
             <p className="home-eyebrow">Community food sharing</p>
@@ -193,6 +204,7 @@ export default function HomePage({ setPage, profile }) {
           className="home-section home-steps"
           id="home-how-it-works"
           aria-labelledby="home-how-title"
+          tabIndex={-1}
         >
           <div className="home-section-head">
             <h2 id="home-how-title">How RePlate works</h2>
@@ -219,6 +231,7 @@ export default function HomePage({ setPage, profile }) {
           className="home-section home-mission"
           id="home-mission"
           aria-labelledby="home-mission-title"
+          tabIndex={-1}
         >
           <div className="home-mission-copy">
             <h2 id="home-mission-title">Less waste, more belonging.</h2>
