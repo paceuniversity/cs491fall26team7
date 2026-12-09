@@ -43,7 +43,24 @@ Finish the stories carried over from Sprint 2 and deliver the Sprint 3 quality s
 
 ## Application screenshots
 
-Screenshots for this retrospective are in a separate file.
+###Home page
+(https://github.com/paceuniversity/cs491fall26team7/blob/main/sprint1_images/sprint3_1.png)
+(https://github.com/paceuniversity/cs491fall26team7/blob/main/sprint1_images/sprint3_2.png)
+
+###Accessibility and delivery preferences
+(https://github.com/paceuniversity/cs491fall26team7/blob/main/sprint1_images/sprint3_4.png)
+
+
+###Volunteer registration Business registration Business registration form Recipient registration Login page 
+(https://github.com/paceuniversity/cs491fall26team7/blob/main/sprint1_images/sprint3_6.png)
+(https://github.com/paceuniversity/cs491fall26team7/blob/main/sprint1_images/sprint3_7.png)
+
+###Eligibility verification 
+(https://github.com/paceuniversity/cs491fall26team7/blob/main/sprint1_images/sprint3_8.png)
+
+###Recipient and business workflows
+(https://github.com/paceuniversity/cs491fall26team7/blob/main/sprint1_images/sprint3_9.png)
+(https://github.com/paceuniversity/cs491fall26team7/blob/main/sprint1_images/sprint3_10.png)
 
 ## Sprint burndown
 
