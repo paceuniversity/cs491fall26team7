@@ -78,8 +78,7 @@ setup, the optional Mapbox key override and the Firestore rules tests.
 
 ## Final delivery
 
-* [Final presentation]()
+* [Final presentation](https://docs.google.com/presentation/d/1wxo-DLHWSmlG8dNafdts0blQ9ePo_e_L3vZ3l18Upeg/edit?usp=sharing)
 * [Poster](https://drive.google.com/file/d/1-aKhuYKIEivy0vbfMF2AW0wwkKbl2b2s/view?usp=sharing)
-* [Process description]()
 
 
