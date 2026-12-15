@@ -75,7 +75,15 @@ setup, the optional Mapbox key override and the Firestore rules tests.
 * [Sprint retrospective](https://github.com/paceuniversity/cs491fall26team7/blob/main/SPRINT_3_DEMO_RETROSPECTIVE.md)
 
 ## Tools & APIs
-
+Mapbox - Interactive maps, directions and geocoding
+OSRM - Alternative routing and travel estimates
+Google Maps/Apple Maps - External navigation
+Photon(Komoot) - Geocoding and address searches
+Firebase - Authentication, Firestore, Security Rules, and Storage Configuration
+Browser API's - Geolocation, permissions, accessibility, local storage, audio notifications and responsive rendering
+ChatGPT
+Claude
+Alltogether.ai
 ## Final delivery
 
 * [Final presentation](https://docs.google.com/presentation/d/1wxo-DLHWSmlG8dNafdts0blQ9ePo_e_L3vZ3l18Upeg/edit?usp=sharing)
